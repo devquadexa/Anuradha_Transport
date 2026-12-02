@@ -52,7 +52,8 @@ jobs:
             cd /var/www/anuradha-tms
 
             echo "→ Pulling latest code..."
-            git pull origin main
+            git fetch origin main
+            git reset --hard origin/main
 
             echo "→ Installing backend dependencies..."
             cd backend && npm install --omit=dev
