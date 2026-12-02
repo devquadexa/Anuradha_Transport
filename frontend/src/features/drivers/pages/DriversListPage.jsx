@@ -5,9 +5,14 @@ import EditIcon from '@mui/icons-material/Edit';
 import DeleteIcon from '@mui/icons-material/Delete';
 import SearchIcon from '@mui/icons-material/Search';
 import BadgeIcon from '@mui/icons-material/Badge';
+import PhoneIcon from '@mui/icons-material/Phone';
+import LocalShippingIcon from '@mui/icons-material/LocalShipping';
+import ShieldIcon from '@mui/icons-material/Shield';
 import { useSnackbar } from 'notistack';
 import PageHeader from '../../../components/layout-elements/PageHeader';
 import DataTable from '../../../components/data-table/DataTable';
+import MobileCard from '../../../components/data-table/MobileCard';
+import FilterChips from '../../../components/data-table/FilterChips';
 import ConfirmDialog from '../../../components/feedback/ConfirmDialog';
 import StatusChip from '../../../components/feedback/StatusChip';
 import DriverFormDialog from '../components/DriverFormDialog';
@@ -141,6 +146,58 @@ export default function DriversListPage() {
     },
   ];
 
+  const renderMobileCard = (row) => (
+    <MobileCard
+      accent={DRIVER_STATUS_COLORS[row.status]}
+      icon={`${row.firstName?.[0] || ''}${row.lastName?.[0] || ''}`}
+      title={row.fullName}
+      badge={<StatusChip status={row.status} colorMap={DRIVER_STATUS_COLORS} />}
+      lines={[
+        row.phone && {
+          icon: <PhoneIcon />,
+          content: (
+            <Typography variant="body2" component="a" href={`tel:${row.phone}`} noWrap sx={{ color: 'inherit', textDecoration: 'none', display: 'block' }}>
+              {row.phone}
+            </Typography>
+          ),
+        },
+        { icon: <LocalShippingIcon />, content: [row.vehicleNumber, row.licenseNumber].filter(Boolean).join('  •  ') },
+        {
+          icon: <BadgeIcon />,
+          content: (
+            <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center' }}>
+              <Typography variant="caption" sx={{ color: 'text.secondary' }}>License</Typography>
+              <ExpiryCell date={row.licenseExpiry} label="License" />
+            </Stack>
+          ),
+        },
+        {
+          icon: <ShieldIcon />,
+          content: (
+            <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center' }}>
+              <Typography variant="caption" sx={{ color: 'text.secondary' }}>Insurance</Typography>
+              <ExpiryCell date={row.insuranceExpiry} label="Insurance" />
+            </Stack>
+          ),
+        },
+      ]}
+      actions={
+        <Stack direction="row">
+          {hasPermission('drivers:update') && (
+            <IconButton size="small" onClick={() => { setEditing(row); setFormOpen(true); }}>
+              <EditIcon fontSize="small" />
+            </IconButton>
+          )}
+          {hasPermission('drivers:delete') && (
+            <IconButton size="small" color="error" onClick={() => setDeleteTarget(row)}>
+              <DeleteIcon fontSize="small" />
+            </IconButton>
+          )}
+        </Stack>
+      }
+    />
+  );
+
   const handleSortChange = (field) => {
     if (sortBy === field) setSortOrder((prev) => (prev === 'ASC' ? 'DESC' : 'ASC'));
     else {
@@ -205,7 +262,7 @@ export default function DriversListPage() {
           label="Status"
           value={status}
           onChange={(e) => { setPage(1); setStatus(e.target.value); }}
-          sx={{ width: { xs: '100%', sm: 180 } }}
+          sx={{ display: { xs: 'none', sm: 'block' }, width: 180 }}
         >
           <MenuItem value="">All</MenuItem>
           <MenuItem value="active">Active</MenuItem>
@@ -213,6 +270,17 @@ export default function DriversListPage() {
           <MenuItem value="on_leave">On Leave</MenuItem>
           <MenuItem value="suspended">Suspended</MenuItem>
         </TextField>
+        <FilterChips
+          options={[
+            { value: '', label: 'All' },
+            { value: 'active', label: 'Active' },
+            { value: 'inactive', label: 'Inactive' },
+            { value: 'on_leave', label: 'On leave' },
+            { value: 'suspended', label: 'Suspended' },
+          ]}
+          value={status}
+          onChange={(v) => { setPage(1); setStatus(v); }}
+        />
       </Stack>
 
       <DataTable
@@ -227,6 +295,7 @@ export default function DriversListPage() {
         onPageChange={setPage}
         onPageSizeChange={(size) => { setPageSize(size); setPage(1); }}
         onSortChange={handleSortChange}
+        renderMobileCard={renderMobileCard}
         emptyMessage="No drivers found. Add your first driver to get started."
       />
 

@@ -63,6 +63,22 @@ const DEFAULTS = {
   contactPersons: [],
 };
 
+// Existing customers come back from the API with null for empty columns, which
+// the form schema rejects. Copy only known fields and map null -> default.
+function toFormValues(customer) {
+  const values = { ...DEFAULTS };
+  Object.keys(DEFAULTS).forEach((key) => {
+    if (customer[key] != null) values[key] = customer[key];
+  });
+  values.divisionId = customer.divisionId || '';
+  values.contactPersons = (customer.contactPersons || []).map((c) => ({
+    name: c.name || '',
+    phone: c.phone || '',
+    email: c.email || '',
+  }));
+  return values;
+}
+
 export default function CustomerFormDialog({ open, customer = null, submitting = false, onSubmit, onClose }) {
   const isEdit = !!customer;
   const { data: divisions = [] } = useDivisions();
@@ -81,11 +97,13 @@ export default function CustomerFormDialog({ open, customer = null, submitting =
 
   // Marker position for the address map preview.
   const [addressPos, setAddressPos] = useState(null);
+  const [formError, setFormError] = useState('');
 
   useEffect(() => {
     if (open) {
       setAddressPos(null);
-      reset(customer ? { ...DEFAULTS, ...customer, divisionId: customer.divisionId || '', contactPersons: customer.contactPersons || [] } : DEFAULTS);
+      setFormError('');
+      reset(customer ? toFormValues(customer) : DEFAULTS);
     }
   }, [open, customer, reset]);
 
@@ -362,6 +380,11 @@ export default function CustomerFormDialog({ open, customer = null, submitting =
       </DialogContent>
 
       <Divider />
+      {formError && (
+        <Typography variant="body2" role="alert" sx={{ px: 3, pt: 1.5, color: 'error.main' }}>
+          {formError}
+        </Typography>
+      )}
       <DialogActions sx={{ px: 3, py: 2, gap: 1 }}>
         <Button onClick={onClose} disabled={submitting} variant="outlined" fullWidth={isMobile}>
           Cancel
@@ -369,6 +392,7 @@ export default function CustomerFormDialog({ open, customer = null, submitting =
         <Button
           onClick={handleSubmit(
             (values) => {
+              setFormError('');
               const payload = {
                 ...values,
                 divisionId: values.divisionId ? Number(values.divisionId) : null,
@@ -379,6 +403,8 @@ export default function CustomerFormDialog({ open, customer = null, submitting =
             },
             (validationErrors) => {
               console.error('[FORM ERRORS]', validationErrors);
+              const first = Object.values(validationErrors)[0];
+              setFormError(first?.message || 'Please fix the highlighted fields and try again.');
             }
           )}
           variant="contained"

@@ -5,9 +5,12 @@ import EditIcon from '@mui/icons-material/Edit';
 import DeleteIcon from '@mui/icons-material/Delete';
 import SearchIcon from '@mui/icons-material/Search';
 import LocationOnIcon from '@mui/icons-material/LocationOn';
+import PlaceIcon from '@mui/icons-material/Place';
+import PersonIcon from '@mui/icons-material/Person';
 import { useSnackbar } from 'notistack';
 import PageHeader from '../../../components/layout-elements/PageHeader';
 import DataTable from '../../../components/data-table/DataTable';
+import MobileCard from '../../../components/data-table/MobileCard';
 import ConfirmDialog from '../../../components/feedback/ConfirmDialog';
 import LocationFormDialog from '../components/LocationFormDialog';
 import { useLocationsList, useCreateLocation, useUpdateLocation, useDeleteLocation } from '../hooks/useLocations';
@@ -79,6 +82,35 @@ export default function LocationsListPage() {
     },
   ];
 
+  const renderMobileCard = (row) => (
+    <MobileCard
+      icon={<LocationOnIcon />}
+      title={row.name}
+      subtitle={row.customer?.companyName}
+      lines={[
+        row.address && { icon: <PlaceIcon />, content: row.address },
+        row.contactName && {
+          icon: <PersonIcon />,
+          content: `${row.contactName}${row.contactPhone ? ` • ${row.contactPhone}` : ''}`,
+        },
+      ]}
+      actions={
+        <Stack direction="row">
+          {hasPermission('customers:update') && (
+            <IconButton size="small" onClick={() => { setEditing(row); setFormOpen(true); }}>
+              <EditIcon fontSize="small" />
+            </IconButton>
+          )}
+          {hasPermission('customers:delete') && (
+            <IconButton size="small" color="error" onClick={() => setDeleteTarget(row)}>
+              <DeleteIcon fontSize="small" />
+            </IconButton>
+          )}
+        </Stack>
+      }
+    />
+  );
+
   const handleSortChange = (field) => {
     if (sortBy === field) setSortOrder((prev) => (prev === 'ASC' ? 'DESC' : 'ASC'));
     else { setSortBy(field); setSortOrder('ASC'); }
@@ -148,6 +180,7 @@ export default function LocationsListPage() {
         onPageChange={setPage}
         onPageSizeChange={(size) => { setPageSize(size); setPage(1); }}
         onSortChange={handleSortChange}
+        renderMobileCard={renderMobileCard}
         emptyMessage="No locations found. Add your first location to get started."
       />
 

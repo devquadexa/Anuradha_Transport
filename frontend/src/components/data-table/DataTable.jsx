@@ -27,6 +27,8 @@ import { useTheme } from '@mui/material/styles';
  * On small screens each row is rendered as a stacked card instead of a
  * horizontally-scrolling table row. Columns with a blank `headerName`
  * (e.g. an actions column) are rendered without a label as a card footer.
+ * Pass `renderMobileCard(row, index)` to replace that layout with a custom card
+ * (it owns its own container - see MobileCard).
  */
 export default function DataTable({
   columns,
@@ -42,6 +44,7 @@ export default function DataTable({
   onSortChange,
   getRowId = (row) => row.id,
   emptyMessage = 'No records found',
+  renderMobileCard,
 }) {
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
@@ -58,8 +61,11 @@ export default function DataTable({
     }
 
     return (
-      <Stack spacing={1.5} sx={{ p: 1.5 }}>
-        {rows.map((row) => {
+      <Stack spacing={renderMobileCard ? 1.25 : 1.5} sx={{ p: renderMobileCard ? 0 : 1.5 }}>
+        {rows.map((row, index) => {
+          if (renderMobileCard) {
+            return <Box key={getRowId(row)}>{renderMobileCard(row, index)}</Box>;
+          }
           const labelled = columns.filter((c) => c.headerName);
           const unlabelled = columns.filter((c) => !c.headerName);
           return (
@@ -105,16 +111,24 @@ export default function DataTable({
     );
   };
 
+  // Custom cards carry their own surface, so on phones they sit straight on the
+  // page instead of inside a second bordered container.
+  const flat = isMobile && !!renderMobileCard;
+
   return (
     <Paper
       elevation={0}
-      sx={{
-        borderRadius: 4,
-        border: '1px solid',
-        borderColor: 'divider',
-        overflow: 'hidden',
-        boxShadow: '0 10px 30px -18px rgba(37,99,235,0.35)',
-      }}
+      sx={
+        flat
+          ? { bgcolor: 'transparent', border: 'none', borderRadius: 0, boxShadow: 'none' }
+          : {
+              borderRadius: 4,
+              border: '1px solid',
+              borderColor: 'divider',
+              overflow: 'hidden',
+              boxShadow: '0 10px 30px -18px rgba(37,99,235,0.35)',
+            }
+      }
     >
       <Box sx={{ position: 'relative', minHeight: 200 }}>
         {isLoading && (
@@ -206,12 +220,13 @@ export default function DataTable({
         count={totalCount}
         page={page - 1}
         rowsPerPage={pageSize}
-        rowsPerPageOptions={[10, 20, 50]}
+        rowsPerPageOptions={flat ? [] : [10, 20, 50]}
         onPageChange={(_, newPage) => onPageChange(newPage + 1)}
         onRowsPerPageChange={(e) => onPageSizeChange(parseInt(e.target.value, 10))}
         sx={{
-          borderTop: '1px solid',
+          borderTop: flat ? 'none' : '1px solid',
           borderColor: 'divider',
+          color: 'text.secondary',
           '.MuiTablePagination-toolbar': { flexWrap: 'wrap', justifyContent: 'center' },
           '.MuiTablePagination-selectLabel, .MuiTablePagination-displayedRows': { fontSize: { xs: '0.75rem', sm: '0.875rem' } },
         }}
