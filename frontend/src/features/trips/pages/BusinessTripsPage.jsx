@@ -26,11 +26,17 @@ import CancelIcon from '@mui/icons-material/Cancel';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import ExpandLessIcon from '@mui/icons-material/ExpandLess';
 import GpsFixedIcon from '@mui/icons-material/GpsFixed';
+import LocalShippingIcon from '@mui/icons-material/LocalShipping';
+import RouteIcon from '@mui/icons-material/Route';
+import PersonIcon from '@mui/icons-material/Person';
+import EventIcon from '@mui/icons-material/Event';
 import FileDownloadIcon from '@mui/icons-material/FileDownload';
 import WorkHistoryIcon from '@mui/icons-material/WorkHistory';
+import SpeedIcon from '@mui/icons-material/Speed';
 import { useSnackbar } from 'notistack';
 import PageHeader from '../../../components/layout-elements/PageHeader';
 import DataTable from '../../../components/data-table/DataTable';
+import MobileCard from '../../../components/data-table/MobileCard';
 import TripDetailDrawer from '../components/TripDetailDrawer';
 import MenuItem from '@mui/material/MenuItem';
 import { useTripsList, usePendingApprovals, useApproveTrip } from '../hooks/useTrips';
@@ -160,6 +166,42 @@ export default function BusinessTripsPage() {
       </Stack>
     )},
   ];
+
+  const completedActions = completedColumns.find((c) => c.field === 'actions').render;
+  const approvalActions = approvalColumns.find((c) => c.field === 'actions').render;
+
+  const renderCompletedCard = (row) => {
+    const totalKm = (row.stops || []).reduce((s, st) => s + (st.driverMileage || 0), 0);
+    return (
+      <MobileCard
+        accent={APPROVAL_COLORS[row.approvalStatus]}
+        icon={<LocalShippingIcon />}
+        title={row.tripNumber}
+        badge={row.approvalStatus && <Chip size="small" label={row.approvalStatus} color={APPROVAL_COLORS[row.approvalStatus]} sx={{ height: 24, fontSize: 11, textTransform: 'capitalize' }} />}
+        lines={[
+          { icon: <RouteIcon />, content: `${row.origin} → ${row.destination}` },
+          !isDriver && row.driver && { icon: <PersonIcon />, content: `${row.driver.firstName} ${row.driver.lastName}` },
+          row.completedAt && { icon: <EventIcon />, content: new Date(row.completedAt).toLocaleDateString() },
+          totalKm > 0 && { icon: <SpeedIcon />, content: `${totalKm.toFixed(1)} km` },
+        ]}
+        actions={completedActions(row)}
+      />
+    );
+  };
+
+  const renderApprovalCard = (row) => (
+    <MobileCard
+      accent="warning"
+      icon={<LocalShippingIcon />}
+      title={row.tripNumber}
+      lines={[
+        { icon: <RouteIcon />, content: `${row.origin} → ${row.destination}` },
+        row.driver && { icon: <PersonIcon />, content: `${row.driver.firstName} ${row.driver.lastName}` },
+        row.completedAt && { icon: <EventIcon />, content: new Date(row.completedAt).toLocaleDateString() },
+      ]}
+      actions={approvalActions(row)}
+    />
+  );
 
   const handleSortChange = (field) => {
     if (sortBy === field) setSortOrder((prev) => (prev === 'ASC' ? 'DESC' : 'ASC'));
@@ -312,6 +354,7 @@ export default function BusinessTripsPage() {
             onPageChange={setPage}
             onPageSizeChange={(size) => { setPageSize(size); setPage(1); }}
             onSortChange={handleSortChange}
+            renderMobileCard={renderCompletedCard}
             emptyMessage="No completed trips yet."
           />
           <TripDetailDrawer open={!!viewingTrip} trip={viewingTrip} onClose={() => setViewingTrip(null)} canAdvance={false} canEditStops={false} isDriver={isDriver} />
@@ -330,6 +373,7 @@ export default function BusinessTripsPage() {
             isLoading={approvalsLoading}
             onPageChange={setAppPage}
             onPageSizeChange={(size) => { setAppPageSize(size); setAppPage(1); }}
+            renderMobileCard={renderApprovalCard}
             emptyMessage="No trips pending approval."
           />
 

@@ -7,11 +7,14 @@ import SearchIcon from '@mui/icons-material/Search';
 import BusinessIcon from '@mui/icons-material/Business';
 import LocationOnIcon from '@mui/icons-material/LocationOn';
 import MapIcon from '@mui/icons-material/Map';
+import PhoneIcon from '@mui/icons-material/Phone';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import ExpandLessIcon from '@mui/icons-material/ExpandLess';
 import { useSnackbar } from 'notistack';
 import PageHeader from '../../../components/layout-elements/PageHeader';
 import DataTable from '../../../components/data-table/DataTable';
+import MobileCard from '../../../components/data-table/MobileCard';
+import FilterChips from '../../../components/data-table/FilterChips';
 import ConfirmDialog from '../../../components/feedback/ConfirmDialog';
 import StatusChip from '../../../components/feedback/StatusChip';
 import CustomerFormDialog from '../components/CustomerFormDialog';
@@ -19,6 +22,9 @@ import LocationFormDialog from '../../locations/components/LocationFormDialog';
 import { useCustomersList, useCreateCustomer, useUpdateCustomer, useDeleteCustomer } from '../hooks/useCustomers';
 import { useActiveLocations, useCreateLocation, useUpdateLocation, useDeleteLocation } from '../../locations/hooks/useLocations';
 import { useAuth } from '../../../context/AuthContext';
+
+// First contact person's name, falling back to the legacy single-contact field.
+const primaryContact = (row) => row.contactPersons?.[0]?.name || row.contactPerson || '';
 
 export default function CustomersListPage() {
   const { hasPermission } = useAuth();
@@ -71,9 +77,11 @@ export default function CustomersListPage() {
                 <Typography variant="body2" sx={{ fontWeight: 600 }}>
                   {row.companyName}
                 </Typography>
-                <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-                  {row.contactPerson || '—'}
-                </Typography>
+                {primaryContact(row) && (
+                  <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+                    {primaryContact(row)}
+                  </Typography>
+                )}
               </Box>
               {customerLocations.length > 0 && (
                 <IconButton
@@ -185,6 +193,111 @@ export default function CustomersListPage() {
     },
   ];
 
+  const openAddLocation = (row) => {
+    setLocationCustomerId(row.id);
+    setLocationCustomer(row);
+    setEditingLocation(null);
+    setLocationFormOpen(true);
+  };
+
+  const renderMobileCard = (row) => {
+    const customerLocations = allLocations.filter((l) => l.customerId === row.id);
+    const isExpanded = expandedCustomer === row.id;
+    const fullAddress = [row.addressLine1, row.addressLine2, row.city, row.country].filter(Boolean).join(', ');
+    const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(fullAddress)}`;
+    const canEdit = hasPermission('customers:update');
+    const canDelete = hasPermission('customers:delete');
+    const canCreate = hasPermission('customers:create');
+
+    return (
+      <MobileCard
+        accent={row.status === 'active' ? 'success' : 'default'}
+        icon={<BusinessIcon />}
+        title={row.companyName}
+        subtitle={primaryContact(row)}
+        badge={<StatusChip status={row.status} />}
+        lines={[
+          row.phone && {
+            icon: <PhoneIcon />,
+            content: (
+              <Typography variant="body2" component="a" href={`tel:${row.phone}`} noWrap sx={{ color: 'inherit', textDecoration: 'none', display: 'block' }}>
+                {row.phone}
+              </Typography>
+            ),
+          },
+          fullAddress && {
+            icon: <LocationOnIcon />,
+            content: fullAddress,
+            trailing: (
+              <IconButton size="small" component="a" href={mapsUrl} target="_blank" rel="noopener noreferrer" sx={{ p: 0.25 }}>
+                <MapIcon sx={{ fontSize: 18 }} color="primary" />
+              </IconButton>
+            ),
+          },
+        ]}
+        footer={
+          customerLocations.length > 0 ? (
+            <Button
+              size="small"
+              startIcon={<LocationOnIcon />}
+              endIcon={isExpanded ? <ExpandLessIcon /> : <ExpandMoreIcon />}
+              onClick={() => setExpandedCustomer(isExpanded ? null : row.id)}
+              sx={{ minWidth: 0, px: 0.5 }}
+            >
+              {customerLocations.length} {customerLocations.length === 1 ? 'location' : 'locations'}
+            </Button>
+          ) : (
+            canCreate && (
+              <Button size="small" startIcon={<AddIcon />} onClick={() => openAddLocation(row)} sx={{ minWidth: 0, px: 0.5 }}>
+                Add Location
+              </Button>
+            )
+          )
+        }
+        actions={
+          <Stack direction="row">
+            {canEdit && (
+              <IconButton size="small" onClick={() => { setEditing(row); setFormOpen(true); }}>
+                <EditIcon fontSize="small" />
+              </IconButton>
+            )}
+            {canDelete && (
+              <IconButton size="small" color="error" onClick={() => setDeleteTarget(row)}>
+                <DeleteIcon fontSize="small" />
+              </IconButton>
+            )}
+          </Stack>
+        }
+      >
+        <Collapse in={isExpanded} unmountOnExit>
+          <Stack spacing={0.5} sx={{ mt: 1 }}>
+            {customerLocations.map((loc) => (
+              <Stack key={loc.id} direction="row" spacing={0.5} sx={{ alignItems: 'center' }}>
+                <LocationOnIcon sx={{ fontSize: 14, color: 'primary.main' }} />
+                <Typography variant="caption" noWrap sx={{ fontWeight: 500, flex: 1 }}>{loc.name}</Typography>
+                {canEdit && (
+                  <IconButton size="small" onClick={() => { setEditingLocation(loc); setLocationCustomerId(row.id); setLocationCustomer(row); setLocationFormOpen(true); }}>
+                    <EditIcon sx={{ fontSize: 14 }} />
+                  </IconButton>
+                )}
+                {canDelete && (
+                  <IconButton size="small" onClick={() => setDeleteLocationTarget(loc)}>
+                    <DeleteIcon sx={{ fontSize: 14 }} color="error" />
+                  </IconButton>
+                )}
+              </Stack>
+            ))}
+            {canCreate && (
+              <Button size="small" variant="outlined" startIcon={<AddIcon />} onClick={() => openAddLocation(row)} sx={{ alignSelf: 'flex-start' }}>
+                Add Location
+              </Button>
+            )}
+          </Stack>
+        </Collapse>
+      </MobileCard>
+    );
+  };
+
   const handleSortChange = (field) => {
     if (sortBy === field) setSortOrder((prev) => (prev === 'ASC' ? 'DESC' : 'ASC'));
     else {
@@ -249,12 +362,17 @@ export default function CustomersListPage() {
           label="Status"
           value={status}
           onChange={(e) => { setPage(1); setStatus(e.target.value); }}
-          sx={{ width: { xs: '100%', sm: 160 } }}
+          sx={{ display: { xs: 'none', sm: 'block' }, width: 160 }}
         >
           <MenuItem value="">All</MenuItem>
           <MenuItem value="active">Active</MenuItem>
           <MenuItem value="inactive">Inactive</MenuItem>
         </TextField>
+        <FilterChips
+          options={[{ value: '', label: 'All' }, { value: 'active', label: 'Active' }, { value: 'inactive', label: 'Inactive' }]}
+          value={status}
+          onChange={(v) => { setPage(1); setStatus(v); }}
+        />
       </Stack>
 
       <DataTable
@@ -269,6 +387,7 @@ export default function CustomersListPage() {
         onPageChange={setPage}
         onPageSizeChange={(size) => { setPageSize(size); setPage(1); }}
         onSortChange={handleSortChange}
+        renderMobileCard={renderMobileCard}
         emptyMessage="No customers found. Create your first customer to get started."
       />
 

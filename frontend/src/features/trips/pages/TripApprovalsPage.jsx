@@ -21,9 +21,14 @@ import CancelIcon from '@mui/icons-material/Cancel';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import ExpandLessIcon from '@mui/icons-material/ExpandLess';
 import GpsFixedIcon from '@mui/icons-material/GpsFixed';
+import LocalShippingIcon from '@mui/icons-material/LocalShipping';
+import RouteIcon from '@mui/icons-material/Route';
+import PersonIcon from '@mui/icons-material/Person';
+import EventIcon from '@mui/icons-material/Event';
 import { useSnackbar } from 'notistack';
 import PageHeader from '../../../components/layout-elements/PageHeader';
 import DataTable from '../../../components/data-table/DataTable';
+import MobileCard from '../../../components/data-table/MobileCard';
 import { usePendingApprovals, useApproveTrip } from '../hooks/useTrips';
 
 function getMileageDiffColor(driverMileage, gpsMileage) {
@@ -99,6 +104,22 @@ export default function TripApprovalsPage() {
     },
   ];
 
+  const renderActions = columns.find((c) => c.field === 'actions').render;
+
+  const renderMobileCard = (row) => (
+    <MobileCard
+      accent="warning"
+      icon={<LocalShippingIcon />}
+      title={row.tripNumber}
+      lines={[
+        { icon: <RouteIcon />, content: `${row.origin} → ${row.destination}` },
+        row.driver && { icon: <PersonIcon />, content: `${row.driver.firstName} ${row.driver.lastName}` },
+        row.completedAt && { icon: <EventIcon />, content: new Date(row.completedAt).toLocaleDateString() },
+      ]}
+      actions={renderActions(row)}
+    />
+  );
+
   const handleApprove = async (tripId) => {
     try {
       await approveTrip.mutateAsync({ id: tripId, payload: { approved: true } });
@@ -143,6 +164,7 @@ export default function TripApprovalsPage() {
         isLoading={isLoading}
         onPageChange={setPage}
         onPageSizeChange={(size) => { setPageSize(size); setPage(1); }}
+        renderMobileCard={renderMobileCard}
         emptyMessage="No trips pending approval."
       />
 

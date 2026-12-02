@@ -1,14 +1,17 @@
 import { useState } from 'react';
-import { Box, Button, InputAdornment, Stack, TextField } from '@mui/material';
+import { Box, Button, Chip, InputAdornment, Stack, TextField, Typography } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import EditIcon from '@mui/icons-material/Edit';
 import DeleteIcon from '@mui/icons-material/Delete';
 import SearchIcon from '@mui/icons-material/Search';
 import PeopleIcon from '@mui/icons-material/People';
+import BadgeIcon from '@mui/icons-material/Badge';
+import PhoneIcon from '@mui/icons-material/Phone';
 import IconButton from '@mui/material/IconButton';
 import { useSnackbar } from 'notistack';
 import PageHeader from '../../../components/layout-elements/PageHeader';
 import DataTable from '../../../components/data-table/DataTable';
+import MobileCard from '../../../components/data-table/MobileCard';
 import ConfirmDialog from '../../../components/feedback/ConfirmDialog';
 import StatusChip from '../../../components/feedback/StatusChip';
 import UserFormDialog from '../components/UserFormDialog';
@@ -72,6 +75,41 @@ export default function UsersListPage() {
       ),
     },
   ];
+
+  const renderMobileCard = (row) => (
+    <MobileCard
+      accent={row.status === 'active' ? 'success' : 'default'}
+      icon={row.fullName?.[0]?.toUpperCase()}
+      title={row.fullName}
+      subtitle={row.email}
+      badge={<StatusChip status={row.status} />}
+      lines={[
+        { icon: <BadgeIcon />, content: <Chip size="small" label={row.roleName?.replace('_', ' ') || '-'} sx={{ textTransform: 'capitalize', height: 22 }} /> },
+        row.phone && {
+          icon: <PhoneIcon />,
+          content: (
+            <Typography variant="body2" component="a" href={`tel:${row.phone}`} noWrap sx={{ color: 'inherit', textDecoration: 'none', display: 'block' }}>
+              {row.phone}
+            </Typography>
+          ),
+        },
+      ]}
+      actions={
+        <Stack direction="row">
+          {hasPermission('users:update') && (
+            <IconButton size="small" onClick={() => { setEditingUser(row); setFormOpen(true); }}>
+              <EditIcon fontSize="small" />
+            </IconButton>
+          )}
+          {hasPermission('users:delete') && (
+            <IconButton size="small" color="error" onClick={() => setDeleteTarget(row)}>
+              <DeleteIcon fontSize="small" />
+            </IconButton>
+          )}
+        </Stack>
+      }
+    />
+  );
 
   const handleSortChange = (field) => {
     if (sortBy === field) {
@@ -162,6 +200,7 @@ export default function UsersListPage() {
           setPage(1);
         }}
         onSortChange={handleSortChange}
+        renderMobileCard={renderMobileCard}
       />
 
       <UserFormDialog
