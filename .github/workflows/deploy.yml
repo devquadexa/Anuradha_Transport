@@ -1,0 +1,66 @@
+name: Deploy to Production
+
+on:
+  push:
+    branches: [main]
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      # ── Frontend build ──────────────────────────────────────────────
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: Build frontend
+        working-directory: frontend
+        env:
+          VITE_API_BASE_URL: https://anuradhatransport.com/api/v1
+        run: npm run build
+
+      # ── Upload frontend dist to server ──────────────────────────────
+      - name: Upload frontend dist
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USER }}
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          source: 'frontend/dist/'
+          target: '/var/www/anuradha-tms/frontend/'
+          strip_components: 2
+
+      # ── Backend deploy via SSH ──────────────────────────────────────
+      - name: Deploy backend
+        uses: appleboy/ssh-action@v1.0.0
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USER }}
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          script: |
+            set -e
+            cd /var/www/anuradha-tms
+
+            echo "→ Pulling latest code..."
+            git pull origin main
+
+            echo "→ Installing backend dependencies..."
+            cd backend && npm install --omit=dev
+
+            echo "→ Running database migrations..."
+            cd /var/www/anuradha-tms/database && npx sequelize-cli db:migrate
+
+            echo "→ Restarting application..."
+            pm2 restart anuradha-tms
+
+            echo "✓ Deployment complete!"
