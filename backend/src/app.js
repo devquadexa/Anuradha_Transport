@@ -20,7 +20,10 @@ app.set('trust proxy', 1);
 
 // Security & parsing middleware
 app.use(helmet());
-app.use(cors({ origin: env.cors.origin, credentials: true }));
+const corsOrigin = env.nodeEnv === 'development'
+  ? (origin, cb) => cb(null, /^http:\/\/localhost(:\d+)?$/.test(origin || '') || !origin)
+  : env.cors.origin;
+app.use(cors({ origin: corsOrigin, credentials: true }));
 app.use(compression());
 app.use(express.json({ limit: '1mb' }));
 app.use(express.urlencoded({ extended: true }));

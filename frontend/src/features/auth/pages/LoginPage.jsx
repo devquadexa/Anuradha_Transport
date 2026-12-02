@@ -4,19 +4,9 @@ import { joiResolver } from '@hookform/resolvers/joi';
 import Joi from 'joi';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../../context/AuthContext';
-import heroImage from '../../../assets/images/login-hero.jpg';
-import heroImageSmall from '../../../assets/images/login-hero-sm.jpg';
-
-// Hero photo: Troy Mortier on Unsplash (https://unsplash.com/photos/xkAIwD0hsbg), Unsplash License.
+import './LoginPage.css';
 
 const REMEMBERED_EMAIL_KEY = 'anuradha_tms_remembered_email';
-
-const SYSTEM_FONT_STACK =
-  'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif';
-
-// Semi-transparent professional blue overlay (~50-60% opacity) that keeps the
-// trucks and warehouse visible while giving the white tagline enough contrast.
-const HERO_OVERLAY = 'linear-gradient(180deg, rgba(30, 91, 168, 0.50) 0%, rgba(16, 58, 118, 0.60) 100%)';
 
 const loginSchema = Joi.object({
   email: Joi.string().trim().email({ tlds: false }).required().messages({
@@ -31,25 +21,15 @@ const loginSchema = Joi.object({
 });
 
 function readRememberedEmail() {
-  try {
-    return localStorage.getItem(REMEMBERED_EMAIL_KEY) || '';
-  } catch {
-    return '';
-  }
+  try { return localStorage.getItem(REMEMBERED_EMAIL_KEY) || ''; } catch { return ''; }
 }
 
 function persistRememberedEmail(remember, email) {
   try {
     if (remember) localStorage.setItem(REMEMBERED_EMAIL_KEY, email);
     else localStorage.removeItem(REMEMBERED_EMAIL_KEY);
-  } catch {
-    // Storage may be unavailable (private mode); remembering is best-effort.
-  }
+  } catch { /* storage unavailable */ }
 }
-
-const inputBase =
-  'block w-full h-12 rounded-md border bg-white px-3.5 text-[15px] text-gray-900 placeholder:text-gray-400 ' +
-  'outline-none focus:border-[#1e5ba8] focus:ring-1 focus:ring-[#1e5ba8] disabled:bg-gray-50';
 
 export default function LoginPage() {
   const { login } = useAuth();
@@ -62,11 +42,7 @@ export default function LoginPage() {
 
   const rememberedEmail = readRememberedEmail();
 
-  const {
-    register,
-    handleSubmit,
-    formState: { errors },
-  } = useForm({
+  const { register, handleSubmit, formState: { errors } } = useForm({
     resolver: joiResolver(loginSchema),
     defaultValues: { email: rememberedEmail, password: '', remember: !!rememberedEmail },
   });
@@ -87,188 +63,494 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen bg-white text-gray-900 flex flex-col lg:flex-row" style={{ fontFamily: SYSTEM_FONT_STACK }}>
-      {/* ---- Left: login panel ---- */}
-      <main className="flex flex-1 flex-col bg-white px-6 py-8 sm:px-10 lg:w-1/2 lg:flex-none lg:px-16 lg:py-10">
-        <Brand />
+    <div style={S.root} className="lp-root">
+      {/* ── Stage: control-tower map ── */}
+      <section style={S.stage} className="lp-stage">
+        <MapSVG />
 
-        <div className="flex flex-1 items-center justify-center py-10 lg:py-0">
-          <div className="w-full max-w-[400px]">
-            <h1 className="text-[28px] font-semibold leading-tight tracking-tight text-gray-900">Welcome Back</h1>
-            <p className="mt-2 text-[15px] text-gray-500">Sign in to manage your trips, drivers and deliveries.</p>
+        {/* Brand */}
+        <div style={S.brand}>
+          <div style={S.brandIcon}>
+            <TruckIcon />
+          </div>
+          <div>
+            <div style={S.brandName}>Anuradha Transport</div>
+            <div style={S.brandSub}>Transport Management System</div>
+          </div>
+        </div>
 
-            {serverError && (
-              <div role="alert" className="mt-6 rounded-md border border-red-200 bg-red-50 px-3.5 py-3 text-sm text-red-700">
-                {serverError}
-              </div>
-            )}
+        {/* Hero text */}
+        <div style={S.heroText}>
+          <p style={S.controlTowerLabel}>Control tower</p>
+          <h1 style={S.heroHeading} className="lp-hero-heading">
+            Every shipment,<br />
+            <em style={S.heroEm}>in full view.</em>
+          </h1>
+          <div style={S.pillRow}>
+            {['Live tracking', 'Fleet control', 'Cargo visibility'].map((f) => (
+              <span key={f} style={S.pill}><i style={S.pillDot} />{f}</span>
+            ))}
+          </div>
+        </div>
 
-            <form onSubmit={handleSubmit(onSubmit)} noValidate className="mt-8 space-y-5">
-              {/* Email */}
-              <div>
-                <label htmlFor="email" className="mb-1.5 block text-sm font-medium text-gray-700">
-                  Email address
-                </label>
+        <p style={S.copyright} className="lp-copyright">© {new Date().getFullYear()} Anuradha Transport. All rights reserved.</p>
+      </section>
+
+      {/* ── Sign-in panel ── */}
+      <section style={S.panel} className="lp-panel">
+        <div style={S.form}>
+          <h2 style={S.formTitle}>Sign in</h2>
+          <p style={S.formSub}>Access your trips, drivers and deliveries.</p>
+
+          {serverError && (
+            <div role="alert" style={S.errorBanner}>{serverError}</div>
+          )}
+
+          <form onSubmit={handleSubmit(onSubmit)} noValidate style={S.fields}>
+            {/* Email */}
+            <div>
+              <label htmlFor="email" style={S.label}>Work email</label>
+              <div style={S.inputWrap}>
                 <input
                   id="email"
                   type="email"
                   inputMode="email"
                   autoComplete="username"
-                  placeholder="you@company.com"
-                  aria-invalid={errors.email ? 'true' : 'false'}
-                  aria-describedby={errors.email ? 'email-error' : undefined}
                   disabled={submitting}
-                  className={`${inputBase} ${errors.email ? 'border-red-500' : 'border-gray-300'}`}
+                  className="lp-input"
+                  style={{ ...S.input, ...(errors.email ? S.inputErr : {}) }}
                   {...register('email')}
                 />
-                {errors.email && (
-                  <p id="email-error" className="mt-1.5 text-sm text-red-600">
-                    {errors.email.message}
-                  </p>
-                )}
               </div>
+              {errors.email && <p style={S.fieldErr}>{errors.email.message}</p>}
+            </div>
 
-              {/* Password */}
-              <div>
-                <label htmlFor="password" className="mb-1.5 block text-sm font-medium text-gray-700">
-                  Password
-                </label>
-                <div className="relative">
-                  <input
-                    id="password"
-                    type={showPassword ? 'text' : 'password'}
-                    autoComplete="current-password"
-                    placeholder="Enter your password"
-                    aria-invalid={errors.password ? 'true' : 'false'}
-                    aria-describedby={errors.password ? 'password-error' : undefined}
-                    disabled={submitting}
-                    className={`${inputBase} pr-12 ${errors.password ? 'border-red-500' : 'border-gray-300'}`}
-                    {...register('password')}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword((s) => !s)}
-                    aria-label={showPassword ? 'Hide password' : 'Show password'}
-                    aria-pressed={showPassword}
-                    aria-controls="password"
-                    className="absolute inset-y-0 right-0 flex w-12 items-center justify-center rounded-r-md text-gray-500 hover:text-gray-800 focus:outline-none focus-visible:text-[#1e5ba8] focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-[#1e5ba8]"
-                  >
-                    {showPassword ? <EyeOffIcon className="h-5 w-5" /> : <EyeIcon className="h-5 w-5" />}
-                  </button>
-                </div>
-                {errors.password && (
-                  <p id="password-error" className="mt-1.5 text-sm text-red-600">
-                    {errors.password.message}
-                  </p>
-                )}
-              </div>
-
-              {/* Remember me + forgot password */}
-              <div className="flex items-center justify-between gap-4">
-                <label htmlFor="remember" className="flex min-h-11 cursor-pointer select-none items-center gap-2.5 text-sm text-gray-700">
-                  <input
-                    id="remember"
-                    type="checkbox"
-                    className="h-[18px] w-[18px] cursor-pointer rounded border-gray-300 accent-[#1e5ba8] focus-visible:outline focus-visible:outline-1 focus-visible:outline-offset-2 focus-visible:outline-[#1e5ba8]"
-                    {...register('remember')}
-                  />
-                  Remember me
-                </label>
+            {/* Password */}
+            <div>
+              <label htmlFor="password" style={S.label}>Password</label>
+              <div style={{ ...S.inputWrap, position: 'relative' }}>
+                <input
+                  id="password"
+                  type={showPassword ? 'text' : 'password'}
+                  autoComplete="current-password"
+                  placeholder="Enter your password"
+                  disabled={submitting}
+                  className="lp-input"
+                  style={{ ...S.input, paddingRight: 40, ...(errors.password ? S.inputErr : {}) }}
+                  {...register('password')}
+                />
                 <button
                   type="button"
-                  onClick={() => setShowResetHelp((s) => !s)}
-                  aria-expanded={showResetHelp}
-                  aria-controls="reset-help"
-                  className="min-h-11 text-sm font-medium text-[#1e5ba8] hover:text-[#174a8a] hover:underline focus:outline-none focus-visible:underline"
+                  onClick={() => setShowPassword((s) => !s)}
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  className="lp-eye"
+                  style={S.eyeBtn}
                 >
-                  Forgot password?
+                  {showPassword ? <EyeOffIcon /> : <EyeIcon />}
                 </button>
               </div>
+              {errors.password && <p style={S.fieldErr}>{errors.password.message}</p>}
+            </div>
 
-              {showResetHelp && (
-                <p id="reset-help" className="rounded-md border border-gray-200 bg-gray-50 px-3.5 py-3 text-sm text-gray-600">
-                  Please contact your system administrator to reset your password.
-                </p>
-              )}
-
+            {/* Remember + forgot */}
+            <div style={S.row}>
+              <label style={S.checkLabel}>
+                <input
+                  type="checkbox"
+                  style={S.checkbox}
+                  {...register('remember')}
+                />
+                Keep me signed in
+              </label>
               <button
-                type="submit"
-                disabled={submitting}
-                className="flex h-12 w-full items-center justify-center rounded-md bg-[#1e5ba8] text-[15px] font-semibold text-white hover:bg-[#174a8a] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1e5ba8] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-70"
+                type="button"
+                onClick={() => setShowResetHelp((s) => !s)}
+                className="lp-forgot"
+                style={S.forgotBtn}
               >
-                {submitting ? 'Signing in…' : 'Sign In'}
+                Forgot password?
               </button>
-            </form>
-          </div>
-        </div>
+            </div>
 
-        <p className="hidden text-xs text-gray-400 lg:block">© {new Date().getFullYear()} Anuradha Transport. All rights reserved.</p>
-      </main>
+            {showResetHelp && (
+              <p style={S.resetHelp}>Please contact your system administrator to reset your password.</p>
+            )}
 
-      {/* ---- Right (desktop) / bottom banner (mobile): hero image ---- */}
-      <aside className="relative h-48 overflow-hidden sm:h-56 lg:h-auto lg:w-1/2">
-        <picture>
-          <source media="(min-width: 1024px)" srcSet={heroImage} />
-          <img
-            src={heroImageSmall}
-            alt="Semi-trucks and trailers parked at a logistics warehouse"
-            className="absolute inset-0 h-full w-full object-cover"
-          />
-        </picture>
-        <div className="absolute inset-0" style={{ backgroundImage: HERO_OVERLAY }} aria-hidden="true" />
+            <button type="submit" disabled={submitting} className="lp-submit" style={S.submitBtn}>
+              {submitting ? 'Signing in…' : 'Sign in'}
+              <ArrowIcon />
+            </button>
+          </form>
 
-        <div className="relative flex h-full items-center justify-center px-6 text-center">
-          <p className="max-w-md text-lg font-semibold leading-snug text-white sm:text-xl lg:text-[32px] lg:leading-tight">
-            Moving Freight. Connecting Business.
-            <span className="mt-1 block font-normal text-white/90 lg:mt-3 lg:text-xl">Smarter Transportation. Better Logistics.</span>
+          <p style={S.securityNote}>
+            <LockIcon />
+            Restricted to authorised personnel. Sessions are monitored.
           </p>
         </div>
-      </aside>
-
-      <p className="bg-white px-6 py-4 text-center text-xs text-gray-400 lg:hidden">
-        © {new Date().getFullYear()} Anuradha Transport. All rights reserved.
-      </p>
+      </section>
     </div>
   );
 }
 
-function Brand() {
+/* ── Animated SVG map ── */
+function MapSVG() {
   return (
-    <div className="flex items-center gap-3">
-      <div className="flex h-10 w-10 items-center justify-center rounded-md bg-[#1e5ba8] text-white" aria-hidden="true">
-        <TruckIcon className="h-6 w-6" />
-      </div>
-      <div className="leading-tight">
-        <div className="text-[15px] font-semibold text-gray-900">Anuradha Transport</div>
-        <div className="text-xs text-gray-500">Transport Management System</div>
-      </div>
-    </div>
-  );
-}
-
-/* ---- Inline icons (no extra deps) ---- */
-function TruckIcon({ className }) {
-  return (
-    <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-      <path strokeLinecap="round" strokeLinejoin="round" d="M9 17a2 2 0 11-4 0 2 2 0 014 0zm10 0a2 2 0 11-4 0 2 2 0 014 0z" />
-      <path strokeLinecap="round" strokeLinejoin="round" d="M13 16V6a1 1 0 00-1-1H4a1 1 0 00-1 1v10a1 1 0 001 1h1m8 0h2m-6 0h4m4 0h1a1 1 0 001-1v-3.28a1 1 0 00-.684-.948l-2.658-.886a1 1 0 01-.632-.632l-.895-2.684A1 1 0 0016.28 8H13" />
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 900 900"
+      preserveAspectRatio="xMidYMid slice"
+      style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }}
+    >
+      <defs>
+        <pattern id="dots" width="26" height="26" patternUnits="userSpaceOnUse">
+          <circle cx="1.5" cy="1.5" r="1.1" fill="#27272A" />
+        </pattern>
+        <radialGradient id="glow" cx="0.3" cy="0.45" r="0.6">
+          <stop offset="0" stopColor="#3B5BDB" stopOpacity="0.22" />
+          <stop offset="1" stopColor="#3B5BDB" stopOpacity="0" />
+        </radialGradient>
+      </defs>
+      <rect width="900" height="900" fill="url(#dots)" />
+      <rect width="900" height="900" fill="url(#glow)" />
+      <g fill="none" stroke="#5B7FD1" strokeWidth="1.4" strokeDasharray="2 7" strokeLinecap="round" opacity="0.8">
+        <path d="M80 620 Q 330 260 620 430 T 880 240" />
+        <path d="M-20 790 Q 260 560 520 700 T 920 600" />
+        <path d="M160 -20 Q 420 180 380 420 T 700 920" />
+      </g>
+      <g fill="#F4F4F5">
+        <circle cx="80" cy="620" r="4" />
+        <circle cx="620" cy="430" r="4" />
+        <circle cx="880" cy="240" r="4" />
+        <circle cx="520" cy="700" r="4" />
+        <circle cx="380" cy="420" r="4" />
+      </g>
+      <g fill="none" stroke="#5B7FD1" strokeWidth="1" opacity="0.6">
+        <circle cx="620" cy="430" r="14" />
+        <circle cx="380" cy="420" r="14" />
+      </g>
+      <g fill="#71717A" fontFamily="Instrument Sans, sans-serif" fontSize="12" fontWeight="600" letterSpacing="1.5">
+        <text x="92" y="606">CMB</text>
+        <text x="632" y="418">DXB</text>
+        <text x="892" y="228">SIN</text>
+        <text x="532" y="688">RTM</text>
+        <text x="392" y="408">LHR</text>
+      </g>
+      <circle r="6" fill="#7DA2E8">
+        <animateMotion dur="11s" repeatCount="indefinite" path="M80 620 Q 330 260 620 430 T 880 240" />
+      </circle>
     </svg>
   );
 }
 
-function EyeIcon({ className }) {
+/* ── Icons ── */
+function TruckIcon() {
   return (
-    <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-      <path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-      <path strokeLinecap="round" strokeLinejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M3 6h11v10H3z" />
+      <path d="M14 10h4l3 3v3h-7" />
+      <circle cx="7" cy="17.5" r="1.8" />
+      <circle cx="17" cy="17.5" r="1.8" />
     </svg>
   );
 }
 
-function EyeOffIcon({ className }) {
+function EyeIcon() {
   return (
-    <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-      <path strokeLinecap="round" strokeLinejoin="round" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.477 0-8.268-2.943-9.542-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.542 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21" />
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" />
+      <circle cx="12" cy="12" r="3" />
     </svg>
   );
 }
+
+function EyeOffIcon() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M13.875 18.825A10.05 10.05 0 0112 19c-4.477 0-8.268-2.943-9.542-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.542 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21" />
+    </svg>
+  );
+}
+
+function ArrowIcon() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M5 12h14" /><path d="M13 6l6 6-6 6" />
+    </svg>
+  );
+}
+
+function LockIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#71717A" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ flexShrink: 0 }}>
+      <rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" />
+    </svg>
+  );
+}
+
+/* ── Styles ── */
+const FONT = "'Instrument Sans', system-ui, sans-serif";
+const SERIF = "'Instrument Serif', Georgia, serif";
+const ACCENT = '#1E3A8A';
+
+const S = {
+  root: {
+    display: 'grid',
+    gridTemplateColumns: 'minmax(0,1.2fr) minmax(320px,1fr)',
+    minHeight: '100vh',
+    background: '#0A0A0B',
+    color: '#F4F4F5',
+    fontFamily: FONT,
+    WebkitFontSmoothing: 'antialiased',
+    // Mobile: single column
+    ['@media(max-width:768px)']: { gridTemplateColumns: '1fr' },
+  },
+  stage: {
+    position: 'relative',
+    overflow: 'hidden',
+    padding: '52px 72px',
+    boxSizing: 'border-box',
+    display: 'flex',
+    flexDirection: 'column',
+    justifyContent: 'space-between',
+    minHeight: '50vh',
+  },
+  brand: {
+    position: 'relative',
+    display: 'flex',
+    alignItems: 'center',
+    gap: 14,
+    zIndex: 1,
+  },
+  brandIcon: {
+    width: 38,
+    height: 38,
+    borderRadius: 4,
+    background: '#1E3A8A',
+    border: '1px solid #3B5BDB',
+    boxSizing: 'border-box',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  brandName: {
+    fontWeight: 700,
+    fontSize: 15,
+    letterSpacing: '2.4px',
+    textTransform: 'uppercase',
+  },
+  brandSub: {
+    fontSize: 12,
+    color: '#A1A1AA',
+    letterSpacing: '0.4px',
+    marginTop: 2,
+  },
+  heroText: {
+    position: 'relative',
+    maxWidth: 620,
+    zIndex: 1,
+  },
+  controlTowerLabel: {
+    margin: '0 0 20px',
+    fontSize: 13,
+    fontWeight: 600,
+    letterSpacing: '2px',
+    textTransform: 'uppercase',
+    color: '#7DA2E8',
+  },
+  heroHeading: {
+    margin: '0 0 36px',
+    fontFamily: SERIF,
+    fontWeight: 400,
+    fontSize: 'clamp(52px, 7vw, 104px)',
+    lineHeight: 0.98,
+    letterSpacing: '-2px',
+  },
+  heroEm: {
+    fontStyle: 'italic',
+    color: '#7DA2E8',
+  },
+  pillRow: {
+    display: 'flex',
+    gap: 28,
+    flexWrap: 'wrap',
+    fontSize: 15,
+    fontWeight: 500,
+    color: '#D4D4D8',
+  },
+  pill: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: 10,
+  },
+  pillDot: {
+    width: 6,
+    height: 6,
+    borderRadius: '50%',
+    background: '#7DA2E8',
+    display: 'inline-block',
+    flexShrink: 0,
+  },
+  copyright: {
+    position: 'relative',
+    fontSize: 13,
+    color: '#71717A',
+    zIndex: 1,
+  },
+  panel: {
+    background: '#111113',
+    borderLeft: '1px solid #1F1F23',
+    padding: '64px 80px',
+    boxSizing: 'border-box',
+    display: 'flex',
+    flexDirection: 'column',
+    justifyContent: 'center',
+  },
+  form: {
+    width: '100%',
+    maxWidth: 460,
+    margin: '0 auto',
+  },
+  formTitle: {
+    margin: '0 0 12px',
+    fontSize: 42,
+    fontWeight: 600,
+    letterSpacing: '-0.8px',
+  },
+  formSub: {
+    margin: '0 0 48px',
+    fontSize: 17,
+    lineHeight: 1.55,
+    color: '#A1A1AA',
+  },
+  errorBanner: {
+    marginBottom: 24,
+    padding: '10px 14px',
+    borderRadius: 4,
+    border: '1px solid #7f1d1d',
+    background: '#450a0a',
+    fontSize: 14,
+    color: '#fca5a5',
+  },
+  fields: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: 30,
+  },
+  label: {
+    display: 'block',
+    fontSize: 12,
+    fontWeight: 600,
+    letterSpacing: '1.6px',
+    textTransform: 'uppercase',
+    color: '#A1A1AA',
+    marginBottom: 6,
+  },
+  inputWrap: {},
+  input: {
+    display: 'block',
+    width: '100%',
+    boxSizing: 'border-box',
+    background: 'transparent',
+    border: 0,
+    borderBottom: '1px solid #3F3F46',
+    borderRadius: 0,
+    padding: '14px 0',
+    color: '#F4F4F5',
+    fontFamily: FONT,
+    fontSize: 18,
+    fontWeight: 500,
+    outline: 'none',
+  },
+  inputErr: {
+    borderBottomColor: '#ef4444',
+  },
+  fieldErr: {
+    marginTop: 6,
+    fontSize: 13,
+    color: '#f87171',
+  },
+  eyeBtn: {
+    position: 'absolute',
+    right: 0,
+    top: '50%',
+    transform: 'translateY(-50%)',
+    width: 36,
+    height: 36,
+    border: 0,
+    background: 'transparent',
+    color: '#A1A1AA',
+    cursor: 'pointer',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 6,
+  },
+  row: {
+    display: 'flex',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginTop: -8,
+  },
+  checkLabel: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: 10,
+    fontSize: 14,
+    fontWeight: 500,
+    color: '#D4D4D8',
+    cursor: 'pointer',
+  },
+  checkbox: {
+    width: 16,
+    height: 16,
+    margin: 0,
+    accentColor: ACCENT,
+  },
+  forgotBtn: {
+    color: '#F4F4F5',
+    fontSize: 14,
+    fontWeight: 500,
+    background: 'none',
+    border: 'none',
+    cursor: 'pointer',
+    textDecoration: 'underline',
+    textUnderlineOffset: 4,
+    textDecorationColor: '#52525B',
+    fontFamily: FONT,
+  },
+  resetHelp: {
+    margin: 0,
+    padding: '10px 14px',
+    borderRadius: 4,
+    border: '1px solid #27272A',
+    background: '#18181B',
+    fontSize: 13,
+    color: '#A1A1AA',
+  },
+  submitBtn: {
+    width: '100%',
+    height: 64,
+    border: '1px solid #4C6FD6',
+    borderRadius: 4,
+    background: ACCENT,
+    color: '#fff',
+    fontFamily: FONT,
+    fontSize: 16,
+    fontWeight: 600,
+    letterSpacing: '0.2px',
+    cursor: 'pointer',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    padding: '0 22px',
+    boxSizing: 'border-box',
+  },
+  securityNote: {
+    margin: '40px 0 0',
+    display: 'flex',
+    gap: 10,
+    alignItems: 'center',
+    fontSize: 13,
+    color: '#71717A',
+  },
+};

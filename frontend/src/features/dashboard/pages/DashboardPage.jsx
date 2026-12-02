@@ -12,380 +12,494 @@ import {
   useEmergencyStopsCount,
   useDeliveryLocationsCount,
 } from '../hooks/useDashboardMetrics';
+import './DashboardPage.css';
 
-/* ---- Palette per stat accent (transport blue theme) ---- */
-const ACCENTS = {
-  blue: { ring: 'ring-blue-100', chip: 'bg-blue-50 text-blue-600', bar: 'bg-blue-600', text: 'text-blue-600' },
-  green: { ring: 'ring-emerald-100', chip: 'bg-emerald-50 text-emerald-600', bar: 'bg-emerald-500', text: 'text-emerald-600' },
-  sky: { ring: 'ring-sky-100', chip: 'bg-sky-50 text-sky-600', bar: 'bg-sky-500', text: 'text-sky-600' },
-  amber: { ring: 'ring-amber-100', chip: 'bg-amber-50 text-amber-600', bar: 'bg-amber-500', text: 'text-amber-600' },
-};
+const FONT = "'Instrument Sans', system-ui, sans-serif";
+const SERIF = "'Instrument Serif', Georgia, serif";
 
 const STATUS_BADGE = {
-  pending: 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300',
-  assigned: 'bg-sky-100 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300',
-  in_progress: 'bg-blue-100 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300',
-  in_transit: 'bg-blue-100 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300',
-  completed: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300',
-  delivered: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300',
-  cancelled: 'bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300',
+  pending:     { bg: '#FEF3C7', color: '#92400E' },
+  assigned:    { bg: '#E0F2FE', color: '#075985' },
+  in_progress: { bg: '#DBEAFE', color: '#1E40AF' },
+  in_transit:  { bg: '#DBEAFE', color: '#1E40AF' },
+  completed:   { bg: '#D1FAE5', color: '#065F46' },
+  delivered:   { bg: '#D1FAE5', color: '#065F46' },
+  cancelled:   { bg: '#FEE2E2', color: '#991B1B' },
 };
 
-// Small segmented control for switching a card's time period.
-function PeriodToggle({ value, onChange, options }) {
+function formatDate(d) {
+  return d.toLocaleDateString('en-US', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+}
+
+/* ── KPI Card ── */
+function KpiCard({ label, value, subtitle, icon, loading }) {
   return (
-    <div className="inline-flex rounded-lg bg-gray-100 p-0.5 dark:bg-slate-700">
-      {options.map((opt) => (
-        <button
-          key={opt.value}
-          type="button"
-          onClick={() => onChange(opt.value)}
-          className={`rounded-md px-2 py-0.5 text-[11px] font-semibold capitalize transition ${
-            value === opt.value
-              ? 'bg-white text-blue-600 shadow-sm dark:bg-slate-800 dark:text-blue-400'
-              : 'text-gray-500 dark:text-slate-400'
-          }`}
-        >
-          {opt.label}
-        </button>
-      ))}
+    <div className="dp-card">
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+        <span style={S.kicker}>{label}</span>
+        <span style={S.iconChip}>{icon}</span>
+      </div>
+      <div style={S.kpiNum}>{loading ? '…' : value}</div>
+      <div style={S.kpiSub}>{subtitle}</div>
     </div>
   );
 }
 
-// Metric card with an optional period toggle in the header.
-function MetricCard({ label, value, subtitle, icon, accent, loading, periodControl }) {
-  const a = ACCENTS[accent] || ACCENTS.blue;
-  return (
-    <div className={`rounded-2xl bg-white p-5 shadow-sm ring-1 ${a.ring} transition hover:shadow-md dark:bg-slate-800 dark:ring-slate-700`}>
-      <div className="mb-1 flex items-start justify-between gap-2">
-        <p className="text-sm font-medium text-gray-500 dark:text-slate-400">{label}</p>
-        {periodControl}
-      </div>
-      <div className="flex items-end justify-between">
-        <div>
-          <p className="text-3xl font-extrabold text-gray-800 dark:text-slate-100">
-            {loading ? <span className="loading loading-dots loading-sm text-gray-400" /> : value}
-          </p>
-          {subtitle && <p className="mt-1 text-xs text-gray-400 dark:text-slate-500">{subtitle}</p>}
-        </div>
-        <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl ${a.chip}`}>
-          {icon}
-        </span>
-      </div>
-    </div>
-  );
-}
-
-function ProgressRow({ label, value, progress, accent }) {
-  const a = ACCENTS[accent] || ACCENTS.blue;
+/* ── Progress row ── */
+function ProgressRow({ label, value, pct }) {
   return (
     <div>
-      <div className="mb-1 flex items-center justify-between">
-        <span className="text-sm text-gray-500 dark:text-slate-400">{label}</span>
-        <span className="text-sm font-semibold text-gray-700 dark:text-slate-200">{value}</span>
+      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, color: '#334155', marginBottom: 8 }}>
+        <span>{label}</span><strong>{value}</strong>
       </div>
-      <div className="h-2 w-full overflow-hidden rounded-full bg-gray-100 dark:bg-slate-700">
-        <div className={`h-full rounded-full ${a.bar} transition-all`} style={{ width: `${progress || 0}%` }} />
+      <div style={S.barTrack}>
+        <div style={{ ...S.barFill, width: `${Math.min(pct, 100)}%` }} />
       </div>
     </div>
   );
 }
-
-function RecentActivityCard({ trips, loading }) {
-  const recentTrips = (trips || []).slice(0, 5);
-  return (
-    <div className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-gray-100 dark:bg-slate-800 dark:ring-slate-700">
-      <div className="mb-4 flex items-center justify-between">
-        <h3 className="text-base font-bold text-gray-800 dark:text-slate-100">Recent Trips</h3>
-        <span className="text-xs font-medium text-blue-600 dark:text-blue-400">Last 5</span>
-      </div>
-
-      {loading ? (
-        <p className="text-sm text-gray-400">Loading...</p>
-      ) : recentTrips.length === 0 ? (
-        <div className="grid place-items-center py-8 text-center text-gray-400 dark:text-slate-500">
-          <TruckIcon className="mb-2 h-8 w-8 opacity-40" />
-          <p className="text-sm">No trips yet</p>
-        </div>
-      ) : (
-        <ul className="divide-y divide-gray-100 dark:divide-slate-700">
-          {recentTrips.map((trip) => (
-            <li key={trip.id} className="flex items-center justify-between py-3">
-              <div className="flex items-center gap-3">
-                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-blue-50 text-blue-600 dark:bg-blue-500/15 dark:text-blue-400">
-                  <TruckIcon className="h-4 w-4" />
-                </span>
-                <div>
-                  <p className="text-sm font-semibold text-gray-800 dark:text-slate-100">
-                    {trip.origin} → {trip.destination}
-                  </p>
-                  <p className="text-xs text-gray-400 dark:text-slate-500">
-                    {trip.tripNumber} • {trip.scheduledDate}
-                  </p>
-                </div>
-              </div>
-              <span
-                className={`rounded-full px-2.5 py-1 text-xs font-medium capitalize ${
-                  STATUS_BADGE[trip.status] || 'bg-gray-100 text-gray-600 dark:bg-slate-700 dark:text-slate-300'
-                }`}
-              >
-                {trip.status?.replace('_', ' ')}
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
-  );
-}
-
-const WEEK_MONTH = [
-  { value: 'week', label: 'Week' },
-  { value: 'month', label: 'Month' },
-];
 
 export default function DashboardPage() {
   const { user } = useAuth();
+  const [period, setPeriod] = useState('week');
 
-  // Per-card period selections
-  const [tripsPeriod, setTripsPeriod] = useState('week');
-  const [milesPeriod, setMilesPeriod] = useState('week');
-  const [activePeriod, setActivePeriod] = useState('week');
-  const [completedPeriod, setCompletedPeriod] = useState('week');
-  const [emergencyPeriod, setEmergencyPeriod] = useState('week');
-  const [locationsPeriod, setLocationsPeriod] = useState('month');
+  // Per-card period selections (kept for hook compatibility)
+  const [tripsPeriod] = useState('week');
+  const [milesPeriod] = useState('week');
+  const [activePeriod] = useState('week');
+  const [completedPeriod] = useState('week');
+  const [emergencyPeriod] = useState('week');
+  const [locationsPeriod] = useState('month');
 
-  const tripsCount = useTripsCount(tripsPeriod);
-  const milesTotal = useMilesTotal(milesPeriod);
-  const availableDrivers = useAvailableDriversCount();
-  const activeTrips = useActiveTripsCount(activePeriod);
-  const completedToday = useCompletedTripsCount(completedPeriod);
-  const emergencyStops = useEmergencyStopsCount(emergencyPeriod);
+  const tripsCount        = useTripsCount(tripsPeriod);
+  const milesTotal        = useMilesTotal(milesPeriod);
+  const availableDrivers  = useAvailableDriversCount();
+  const activeTrips       = useActiveTripsCount(activePeriod);
+  const completedToday    = useCompletedTripsCount(completedPeriod);
+  const emergencyStops    = useEmergencyStopsCount(emergencyPeriod);
   const deliveryLocations = useDeliveryLocationsCount(locationsPeriod);
 
-  // Fetch summary data
-  const { data: tripsData, isLoading: tripsLoading } = useTripsList({ page: 1, pageSize: 5 });
-  const { data: customersData } = useCustomersList({ page: 1, pageSize: 1, status: 'active' });
-  const { data: driversData } = useDriversList({ page: 1, pageSize: 1, status: 'active' });
-  const { data: pendingTripsData, isLoading: pendingLoading } = useTripsList({ page: 1, pageSize: 1, status: 'pending' });
+  const { data: tripsData,   isLoading: tripsLoading }   = useTripsList({ page: 1, pageSize: 5 });
+  const { data: customersData }                           = useCustomersList({ page: 1, pageSize: 1, status: 'active' });
+  const { data: driversData }                             = useDriversList({ page: 1, pageSize: 1, status: 'active' });
+  const { data: pendingTripsData }                        = useTripsList({ page: 1, pageSize: 1, status: 'pending' });
 
-  const totalTrips = tripsData?.meta?.total ?? 0;
-  const totalCustomers = customersData?.meta?.total ?? 0;
-  const totalDrivers = driversData?.meta?.total ?? 0;
-  const pendingTrips = pendingTripsData?.meta?.total ?? 0;
-  const trips = tripsData?.data || [];
+  const totalTrips     = tripsData?.meta?.total      ?? 0;
+  const totalCustomers = customersData?.meta?.total  ?? 0;
+  const totalDrivers   = driversData?.meta?.total    ?? 0;
+  const pendingTrips   = pendingTripsData?.meta?.total ?? 0;
+  const trips          = tripsData?.data || [];
 
-  // Calculate trip distribution for the info card
-  const assignedTrips = totalTrips > 0 ? Math.max(totalTrips - pendingTrips, 0) : 0;
-  const assignedPct = totalTrips > 0 ? Math.round((assignedTrips / totalTrips) * 100) : 0;
-  const pendingPct = totalTrips > 0 ? Math.round((pendingTrips / totalTrips) * 100) : 0;
+  const assignedTrips = Math.max(totalTrips - pendingTrips, 0);
+  const assignedPct   = totalTrips > 0 ? Math.round((assignedTrips / totalTrips) * 100) : 0;
+  const pendingPct    = totalTrips > 0 ? Math.round((pendingTrips  / totalTrips) * 100) : 0;
 
-  const currentHour = new Date().getHours();
-  const greeting = currentHour < 12 ? 'Good morning' : currentHour < 17 ? 'Good afternoon' : 'Good evening';
+  const hour = new Date().getHours();
+  const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
+  const periodLabel = period === 'week' ? 'This week' : 'This month';
 
   return (
-    <div>
-      {/* Header banner */}
-      <div className="relative mb-6 overflow-hidden rounded-2xl bg-gradient-to-r from-sky-500 via-blue-600 to-blue-800 p-6 text-white shadow-lg">
-        <div className="pointer-events-none absolute -right-6 -top-10 h-40 w-40 rounded-full bg-white/10 blur-2xl" />
-        <div className="pointer-events-none absolute bottom-0 right-24 h-24 w-24 rounded-full bg-sky-300/20 blur-xl" />
-        <div className="relative z-10 flex items-center gap-4">
-          <span className="grid h-14 w-14 place-items-center rounded-2xl bg-white/15 ring-1 ring-white/25 backdrop-blur">
-            <TruckIcon className="h-8 w-8" />
-          </span>
-          <div>
-            <h1 className="text-2xl font-extrabold">
-              {greeting}, {user?.firstName || 'Admin'}
-            </h1>
-            <p className="mt-0.5 text-sm text-white/80">
-              Here's what's happening with your transport operations today.
-            </p>
-          </div>
-        </div>
-      </div>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
 
-      {/* Metric Cards */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {/* 1. No. of trips (week / month) */}
-        <MetricCard
+      {/* Greeting */}
+      <section className="dp-greeting" style={S.greeting}>
+        <div>
+          <p style={S.dateStr}>{formatDate(new Date())}</p>
+          <h1 style={S.h1}>
+            {greeting},{' '}
+            <em style={{ fontStyle: 'italic', color: '#1E3A8A' }}>{user?.firstName || 'System'}.</em>
+          </h1>
+          <p style={S.greetingSub}>Here's what's happening across your transport operations today.</p>
+        </div>
+        <div className="dp-actions" style={S.actions}>
+          <div style={S.segControl}>
+            <button
+              type="button"
+              className={`dp-seg-btn${period === 'week' ? ' active' : ''}`}
+              onClick={() => setPeriod('week')}
+            >
+              This week
+            </button>
+            <button
+              type="button"
+              className={`dp-seg-btn${period === 'month' ? ' active' : ''}`}
+              onClick={() => setPeriod('month')}
+            >
+              This month
+            </button>
+          </div>
+          <button type="button" className="dp-btn-secondary">
+            <ExportIcon /> Export
+          </button>
+          <button type="button" className="dp-btn-primary">
+            <PlusIcon /> New trip
+          </button>
+        </div>
+      </section>
+
+      {/* KPI Row 1 */}
+      <section className="dp-kpi-grid" style={S.kpiGrid}>
+        <KpiCard
           label="Trips"
           value={tripsCount.data ?? 0}
-          subtitle={tripsPeriod === 'week' ? 'This week' : 'This month'}
-          accent="blue"
+          subtitle={periodLabel}
+          icon={<TruckIcon />}
           loading={tripsCount.isLoading}
-          icon={<TruckIcon className="h-6 w-6" />}
-          periodControl={<PeriodToggle value={tripsPeriod} onChange={setTripsPeriod} options={WEEK_MONTH} />}
         />
-
-        {/* 2. No. of miles (week / month) */}
-        <MetricCard
+        <KpiCard
           label="Distance"
           value={`${(milesTotal.data ?? 0).toLocaleString()} km`}
-          subtitle={milesPeriod === 'week' ? 'This week (GPS)' : 'This month (GPS)'}
-          accent="sky"
+          subtitle={`${periodLabel} · GPS`}
+          icon={<WaveIcon />}
           loading={milesTotal.isLoading}
-          icon={<StraightenIcon className="h-6 w-6" />}
-          periodControl={<PeriodToggle value={milesPeriod} onChange={setMilesPeriod} options={WEEK_MONTH} />}
         />
-
-        {/* 3. No. of available drivers */}
-        <MetricCard
-          label="Available Drivers"
+        <KpiCard
+          label="Available drivers"
           value={availableDrivers.data ?? 0}
           subtitle="Not on a trip"
-          accent="green"
+          icon={<DriverIcon />}
           loading={availableDrivers.isLoading}
-          icon={<BadgeIcon className="h-6 w-6" />}
         />
-
-        {/* 4. No. of active trips */}
-        <MetricCard
-          label="Active Trips"
+        <KpiCard
+          label="Active trips"
           value={activeTrips.data ?? 0}
-          subtitle={activePeriod === 'week' ? 'This week' : 'This month'}
-          accent="blue"
+          subtitle="In progress now"
+          icon={<RadarIcon />}
           loading={activeTrips.isLoading}
-          icon={<RouteIcon className="h-6 w-6" />}
-          periodControl={<PeriodToggle value={activePeriod} onChange={setActivePeriod} options={WEEK_MONTH} />}
         />
+      </section>
 
-        {/* 5. No. of completed trips */}
-        <MetricCard
-          label="Completed Trips"
+      {/* KPI Row 2 */}
+      <section className="dp-kpi-grid" style={S.kpiGrid}>
+        <KpiCard
+          label="Completed trips"
           value={completedToday.data ?? 0}
-          subtitle={completedPeriod === 'week' ? 'This week' : 'This month'}
-          accent="green"
+          subtitle={periodLabel}
+          icon={<CheckCircleIcon />}
           loading={completedToday.isLoading}
-          icon={<CheckIcon className="h-6 w-6" />}
-          periodControl={<PeriodToggle value={completedPeriod} onChange={setCompletedPeriod} options={WEEK_MONTH} />}
         />
-
-        {/* 6. No. of emergency stops */}
-        <MetricCard
-          label="Emergency Stops"
+        <KpiCard
+          label="Emergency stops"
           value={emergencyStops.data ?? 0}
-          subtitle={emergencyPeriod === 'week' ? 'This week' : 'This month'}
-          accent="amber"
+          subtitle={periodLabel}
+          icon={<AlertIcon />}
           loading={emergencyStops.isLoading}
-          icon={<AlertIcon className="h-6 w-6" />}
-          periodControl={<PeriodToggle value={emergencyPeriod} onChange={setEmergencyPeriod} options={WEEK_MONTH} />}
         />
-
-        {/* 7. No. of delivery locations */}
-        <MetricCard
-          label="Delivery Locations"
+        <KpiCard
+          label="Delivery locations"
           value={deliveryLocations.data ?? 0}
-          subtitle={locationsPeriod === 'week' ? 'This week' : 'This month'}
-          accent="sky"
+          subtitle="This month"
+          icon={<PinIcon />}
           loading={deliveryLocations.isLoading}
-          icon={<PinIcon className="h-6 w-6" />}
-          periodControl={<PeriodToggle value={locationsPeriod} onChange={setLocationsPeriod} options={WEEK_MONTH} />}
         />
-
-        {/* Pending trips (kept from before) */}
-        <MetricCard
-          label="Pending Trips"
+        <KpiCard
+          label="Pending trips"
           value={pendingTrips}
           subtitle="Awaiting assignment"
-          accent="amber"
-          loading={pendingLoading}
-          icon={<ClockIcon className="h-6 w-6" />}
+          icon={<ClockIcon />}
         />
-      </div>
+      </section>
 
-      {/* Bottom section */}
-      <div className="mt-5 grid grid-cols-1 gap-4 lg:grid-cols-12">
-        <div className="lg:col-span-7">
-          <RecentActivityCard trips={trips} loading={tripsLoading} />
+      {/* Bottom */}
+      <section className="dp-bottom-grid" style={S.bottomGrid}>
+        {/* Recent trips */}
+        <div className="dp-card" style={{ padding: 0, overflow: 'hidden' }}>
+          <div style={S.tableHeader}>
+            <h2 style={S.cardTitle}>Recent trips</h2>
+            <a href="/trips" className="dp-view-link">View all trips</a>
+          </div>
+          <div style={S.colHeaders}>
+            <span>Trip ID</span><span>Route</span><span>Driver</span><span>Status</span>
+          </div>
+          {tripsLoading ? (
+            <div style={S.emptyState}>Loading…</div>
+          ) : trips.length === 0 ? (
+            <div style={S.emptyState}>
+              <TruckIcon size={34} stroke="#94A3B8" />
+              <div style={{ fontWeight: 600, fontSize: 14, color: '#334155', marginTop: 10 }}>No trips yet</div>
+              <div style={{ fontSize: 13, color: '#64748B' }}>Trips you create will appear here as they are scheduled.</div>
+            </div>
+          ) : (
+            <div>
+              {trips.map((trip) => {
+                const badge = STATUS_BADGE[trip.status] || { bg: '#F1F5F9', color: '#475569' };
+                return (
+                  <div key={trip.id} style={S.tableRow}>
+                    <span style={{ fontSize: 13, fontWeight: 600, color: '#0F172A', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{trip.tripNumber}</span>
+                    <span style={{ fontSize: 13, color: '#475569', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{trip.origin} → {trip.destination}</span>
+                    <span style={{ fontSize: 13, color: '#475569', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{trip.driverName || '—'}</span>
+                    <span style={{ ...S.statusBadge, background: badge.bg, color: badge.color }}>
+                      {trip.status?.replace('_', ' ')}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
-        <div className="lg:col-span-5">
-          <div className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-gray-100 dark:bg-slate-800 dark:ring-slate-700">
-            <h3 className="mb-4 text-base font-bold text-gray-800 dark:text-slate-100">Trip Overview</h3>
-            <div className="space-y-4">
-              <ProgressRow label="Assigned / In Progress" value={assignedTrips} progress={assignedPct} accent="blue" />
-              <ProgressRow label="Pending Assignment" value={pendingTrips} progress={pendingPct} accent="amber" />
-              <ProgressRow label="Total Drivers" value={totalDrivers} progress={totalDrivers > 0 ? 100 : 0} accent="green" />
-              <ProgressRow label="Total Customers" value={totalCustomers} progress={totalCustomers > 0 ? 100 : 0} accent="sky" />
+
+        {/* Right column */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+          {/* Trip overview */}
+          <div className="dp-card">
+            <h2 style={{ ...S.cardTitle, marginBottom: 16 }}>Trip overview</h2>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+              <ProgressRow label="Assigned / in progress" value={assignedTrips} pct={assignedPct} />
+              <ProgressRow label="Pending assignment"      value={pendingTrips}  pct={pendingPct}  />
+              <ProgressRow label="Total drivers"           value={totalDrivers}  pct={totalDrivers > 0 ? 100 : 0} />
+              <ProgressRow label="Total customers"         value={totalCustomers.toLocaleString()} pct={totalCustomers > 0 ? 100 : 0} />
+            </div>
+          </div>
+
+          {/* Cargo status */}
+          <div className="dp-card">
+            <h2 style={{ ...S.cardTitle, marginBottom: 14 }}>Cargo status</h2>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              {[
+                { label: 'Booked',     color: '#1E3A8A', value: 0 },
+                { label: 'In transit', color: '#3B5BDB', value: 0 },
+                { label: 'Delivered',  color: '#7DA2E8', value: 0 },
+                { label: 'Delayed',    color: '#CBD5E1', value: 0 },
+              ].map(({ label, color, value }) => (
+                <div key={label} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 13, color: '#334155' }}>
+                  <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <i style={{ width: 8, height: 8, borderRadius: '50%', background: color, display: 'inline-block' }} />
+                    {label}
+                  </span>
+                  <strong>{value}</strong>
+                </div>
+              ))}
             </div>
           </div>
         </div>
-      </div>
+      </section>
     </div>
   );
 }
 
-/* ---- Inline icons (no extra deps) ---- */
-function TruckIcon({ className }) {
+/* ── Styles ── */
+const S = {
+  greeting: {
+    display: 'flex',
+    alignItems: 'flex-end',
+    justifyContent: 'space-between',
+    gap: 24,
+    flexWrap: 'wrap',
+  },
+  dateStr: {
+    margin: '0 0 6px',
+    fontSize: 13,
+    fontWeight: 600,
+    color: '#475569',
+    letterSpacing: '0.2px',
+    fontFamily: FONT,
+  },
+  h1: {
+    margin: 0,
+    fontFamily: SERIF,
+    fontWeight: 400,
+    fontSize: 44,
+    lineHeight: 1.05,
+    letterSpacing: '-1px',
+    color: '#0F172A',
+  },
+  greetingSub: {
+    margin: '10px 0 0',
+    fontSize: 15,
+    color: '#475569',
+    fontFamily: FONT,
+  },
+  actions: {
+    display: 'flex',
+    gap: 10,
+    alignItems: 'center',
+  },
+  segControl: {
+    display: 'inline-flex',
+    background: '#E9EEF6',
+    borderRadius: 10,
+    padding: 4,
+    height: 40,
+    boxSizing: 'border-box',
+  },
+  kpiGrid: {
+    display: 'grid',
+    gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
+    gap: 16,
+  },
+  kicker: {
+    fontSize: 12,
+    fontWeight: 600,
+    color: '#475569',
+    letterSpacing: '0.2px',
+    fontFamily: FONT,
+  },
+  iconChip: {
+    width: 40,
+    height: 40,
+    borderRadius: 10,
+    background: '#EEF2FF',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    color: '#1E3A8A',
+    flexShrink: 0,
+  },
+  kpiNum: {
+    fontSize: 34,
+    fontWeight: 700,
+    letterSpacing: '-0.8px',
+    lineHeight: 1.1,
+    color: '#0F172A',
+    marginTop: 12,
+    fontFamily: FONT,
+  },
+  kpiSub: {
+    fontSize: 13,
+    color: '#64748B',
+    marginTop: 6,
+    fontFamily: FONT,
+  },
+  bottomGrid: {
+    display: 'grid',
+    gridTemplateColumns: 'minmax(0, 2fr) minmax(0, 1fr)',
+    gap: 16,
+    alignItems: 'start',
+  },
+  tableHeader: {
+    display: 'flex',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    padding: '18px 22px',
+    borderBottom: '1px solid #E2E8F0',
+  },
+  cardTitle: {
+    margin: 0,
+    fontSize: 16,
+    fontWeight: 600,
+    color: '#0F172A',
+    fontFamily: FONT,
+  },
+  colHeaders: {
+    display: 'grid',
+    gridTemplateColumns: '1.1fr 1.6fr 1.2fr 1fr',
+    padding: '10px 22px',
+    fontSize: 12,
+    fontWeight: 600,
+    color: '#64748B',
+    background: '#F8FAFC',
+    borderBottom: '1px solid #E2E8F0',
+    fontFamily: FONT,
+  },
+  tableRow: {
+    display: 'grid',
+    gridTemplateColumns: '1.1fr 1.6fr 1.2fr 1fr',
+    padding: '12px 22px',
+    borderBottom: '1px solid #F1F5F9',
+    alignItems: 'center',
+  },
+  statusBadge: {
+    display: 'inline-block',
+    padding: '3px 10px',
+    borderRadius: 999,
+    fontSize: 12,
+    fontWeight: 600,
+    textTransform: 'capitalize',
+  },
+  emptyState: {
+    padding: '44px 22px',
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'center',
+    gap: 4,
+    color: '#64748B',
+    textAlign: 'center',
+    fontFamily: FONT,
+  },
+  barTrack: {
+    height: 6,
+    borderRadius: 3,
+    background: '#E9EEF6',
+    overflow: 'hidden',
+  },
+  barFill: {
+    height: '100%',
+    background: '#1E3A8A',
+    borderRadius: 3,
+    transition: 'width 0.4s ease',
+  },
+};
+
+/* ── Icons ── */
+function TruckIcon({ size = 18, stroke = '#1E3A8A' }) {
   return (
-    <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-      <path strokeLinecap="round" strokeLinejoin="round" d="M9 17a2 2 0 11-4 0 2 2 0 014 0zm10 0a2 2 0 11-4 0 2 2 0 014 0z" />
-      <path strokeLinecap="round" strokeLinejoin="round" d="M13 16V6a1 1 0 00-1-1H4a1 1 0 00-1 1v10a1 1 0 001 1h1m8 0h2m-6 0h4m4 0h1a1 1 0 001-1v-3.28a1 1 0 00-.684-.948l-2.658-.886a1 1 0 01-.632-.632l-.895-2.684A1 1 0 0016.28 8H13" />
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={stroke} strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true">
+      <path d="M3 6h11v10H3z" /><path d="M14 10h4l3 3v3h-7" />
+      <circle cx="7" cy="17.5" r="1.8" /><circle cx="17" cy="17.5" r="1.8" />
     </svg>
   );
 }
-
-function BadgeIcon({ className }) {
+function WaveIcon() {
   return (
-    <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-      <path strokeLinecap="round" strokeLinejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1E3A8A" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true">
+      <path d="M3 17l4-4 4 4 4-6 6 5" />
     </svg>
   );
 }
-
-function BuildingIcon({ className }) {
+function DriverIcon() {
   return (
-    <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-      <path strokeLinecap="round" strokeLinejoin="round" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0H5m14 0h2M5 21H3m4-14h2m-2 4h2m-2 4h2m4-8h2m-2 4h2m-2 4h2" />
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1E3A8A" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true">
+      <circle cx="10" cy="8" r="4" /><path d="M3 21c0-3.9 3.1-6 7-6s7 2.1 7 6" />
     </svg>
   );
 }
-
-function ClockIcon({ className }) {
+function RadarIcon() {
   return (
-    <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-      <path strokeLinecap="round" strokeLinejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1E3A8A" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="2.5" />
     </svg>
   );
 }
-
-function StraightenIcon({ className }) {
+function CheckCircleIcon() {
   return (
-    <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-      <path strokeLinecap="round" strokeLinejoin="round" d="M21 6H3a1 1 0 00-1 1v10a1 1 0 001 1h18a1 1 0 001-1V7a1 1 0 00-1-1zM7 6v3m4-3v5m4-5v3m4-3v5" />
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1E3A8A" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="9" /><path d="M8 12l3 3 5-6" />
     </svg>
   );
 }
-
-function RouteIcon({ className }) {
+function AlertIcon() {
   return (
-    <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-      <path strokeLinecap="round" strokeLinejoin="round" d="M6 19a2 2 0 100-4 2 2 0 000 4zm0 0h8a3 3 0 003-3V9m0 0a2 2 0 100-4 2 2 0 000 4zm0 0v3" />
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1E3A8A" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true">
+      <path d="M12 3l10 18H2z" /><path d="M12 10v4M12 17.5v.5" strokeLinecap="round" />
     </svg>
   );
 }
-
-function CheckIcon({ className }) {
+function PinIcon() {
   return (
-    <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-      <path strokeLinecap="round" strokeLinejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1E3A8A" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true">
+      <path d="M12 21s-6-5.3-6-10a6 6 0 0 1 12 0c0 4.7-6 10-6 10z" />
+      <circle cx="12" cy="11" r="2" />
     </svg>
   );
 }
-
-function AlertIcon({ className }) {
+function ClockIcon() {
   return (
-    <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-      <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v2m0 4h.01M4.93 19h14.14a2 2 0 001.74-3l-7.07-12a2 2 0 00-3.48 0l-7.07 12a2 2 0 001.74 3z" />
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1E3A8A" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+      <circle cx="12" cy="13" r="8" /><path d="M12 9v4l2.5 2M9 2h6" />
     </svg>
   );
 }
-
-function PinIcon({ className }) {
+function PlusIcon() {
   return (
-    <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-      <path strokeLinecap="round" strokeLinejoin="round" d="M17.657 16.657L13.414 20.9a2 2 0 01-2.828 0l-4.243-4.243a8 8 0 1111.314 0z" />
-      <path strokeLinecap="round" strokeLinejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
+      <path d="M12 5v14M5 12h14" />
+    </svg>
+  );
+}
+function ExportIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+      <path d="M12 3v12M7 10l5 5 5-5M5 21h14" />
     </svg>
   );
 }

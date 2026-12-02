@@ -1,0 +1,41 @@
+/* LoginPage responsive overrides */
+
+/* Input focus underline */
+.lp-input:focus {
+  border-bottom: 2px solid #F4F4F5;
+  padding-bottom: 11px;
+}
+
+/* Eye button hover */
+.lp-eye:hover { color: #F4F4F5; }
+
+/* Forgot button hover */
+.lp-forgot:hover { text-decoration-color: #5B7FD1; }
+
+/* Submit button hover */
+.lp-submit:hover { filter: brightness(1.12); }
+
+/* Mobile layout */
+@media (max-width: 900px) {
+  .lp-root {
+    grid-template-columns: 1fr !important;
+  }
+  .lp-stage {
+    padding: 36px 24px !important;
+    min-height: 320px !important;
+    justify-content: flex-start !important;
+    gap: 32px;
+  }
+  .lp-hero-heading {
+    font-size: 52px !important;
+    letter-spacing: -1px !important;
+  }
+  .lp-panel {
+    border-left: none !important;
+    border-top: 1px solid #1F1F23 !important;
+    padding: 48px 28px !important;
+  }
+  .lp-copyright {
+    display: none !important;
+  }
+}

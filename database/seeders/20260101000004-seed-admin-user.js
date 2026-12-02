@@ -1,5 +1,7 @@
 'use strict';
 
+const bcrypt = require('bcryptjs');
+
 module.exports = {
   async up(queryInterface, Sequelize) {
     const [superAdminRole] = await queryInterface.sequelize.query(
@@ -8,6 +10,7 @@ module.exports = {
     );
 
     const now = new Date();
+    const passwordHash = await bcrypt.hash('ChangeMe@123', 10);
 
     await queryInterface.bulkInsert('users', [
       {
@@ -16,7 +19,7 @@ module.exports = {
         last_name: 'Administrator',
         email: 'admin@anuradhatransport.lk',
         phone: null,
-        password_hash: 'ChangeMe@123',
+        password_hash: passwordHash,
         status: 'active',
         created_at: now,
         updated_at: now,

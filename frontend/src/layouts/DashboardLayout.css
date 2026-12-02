@@ -1,0 +1,185 @@
+/* DashboardLayout — responsive styles */
+
+/* Sidebar base — width must be explicit so it stays correct when position:fixed on mobile */
+.dl-sidebar {
+  width: 248px;
+  box-sizing: border-box;
+}
+
+/* Nav links */
+.dl-nav-link {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 40px;
+  padding: 0 12px;
+  border-radius: 8px;
+  color: #A1A1AA;
+  font-size: 14px;
+  font-weight: 500;
+  text-decoration: none;
+  box-sizing: border-box;
+  font-family: 'Instrument Sans', system-ui, sans-serif;
+  transition: background 0.12s, color 0.12s;
+}
+.dl-nav-link:hover { background: #18181B; color: #F4F4F5; text-decoration: none; }
+.dl-nav-link.active { background: #1E3A8A; color: #FFFFFF; }
+.dl-nav-link.active:hover { background: #1E40AF; }
+
+/* Sub-nav links */
+.dl-sub-link {
+  display: flex;
+  align-items: center;
+  height: 32px;
+  padding: 0 12px 0 42px;
+  color: #71717A;
+  font-size: 13px;
+  font-weight: 500;
+  text-decoration: none;
+  border-radius: 6px;
+  font-family: 'Instrument Sans', system-ui, sans-serif;
+  transition: color 0.12s, background 0.12s;
+}
+.dl-sub-link:hover { color: #F4F4F5; background: #18181B; text-decoration: none; }
+.dl-sub-link.active { color: #7DA2E8; }
+
+/* Sidebar icon buttons */
+.dl-nav-btn {
+  border: 0;
+  background: transparent;
+  color: #A1A1AA;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  transition: color 0.12s, background 0.12s;
+}
+.dl-nav-btn:hover { color: #F4F4F5; background: #27272A; }
+
+/* Topbar icon buttons */
+.dl-topbar-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  border: 1px solid #E2E8F0;
+  background: #FFFFFF;
+  color: #334155;
+  cursor: pointer;
+  transition: background 0.12s;
+}
+.dl-topbar-btn:hover { background: #F8FAFC; }
+
+/* Profile pill */
+.dl-profile-pill {
+  height: 44px;
+  padding: 0 10px 0 6px;
+  border-radius: 12px;
+  border: 1px solid #E2E8F0;
+  background: #FFFFFF;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  transition: background 0.12s;
+}
+.dl-profile-pill:hover { background: #F8FAFC; }
+
+/* Dropdown */
+.dl-dropdown {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 12px;
+  box-shadow: 0 8px 24px rgba(15,23,42,0.12);
+  min-width: 220px;
+  z-index: 100;
+  overflow: hidden;
+}
+.dl-dropdown-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 16px;
+  font-size: 14px;
+  font-weight: 500;
+  color: #0F172A;
+  cursor: pointer;
+  border: 0;
+  background: transparent;
+  width: 100%;
+  text-align: left;
+  font-family: 'Instrument Sans', system-ui, sans-serif;
+  transition: background 0.1s;
+}
+.dl-dropdown-item:hover { background: #F8FAFC; }
+.dl-dropdown-item.danger { color: #DC2626; }
+.dl-dropdown-item.danger:hover { background: #FEF2F2; }
+
+/* Mobile backdrop */
+.dl-backdrop { display: none; }
+.dl-hamburger { display: none; }
+
+/* ── Medium screens (1024–1280px): tighten spacing ── */
+@media (max-width: 1280px) {
+  .dl-topbar { padding: 0 20px !important; }
+  .dl-main { padding: 20px 20px 32px !important; }
+}
+
+/* ── Tablet / narrow desktop (≤ 900px): overlay sidebar ── */
+@media (max-width: 900px) {
+  .dl-root {
+    grid-template-columns: 1fr !important;
+    overflow: visible !important;
+  }
+  .dl-workspace {
+    height: 100dvh !important;
+  }
+  .dl-sidebar {
+    position: fixed !important;
+    left: -260px !important;
+    top: 0;
+    height: 100vh;
+    z-index: 50;
+    transition: left 0.22s ease;
+  }
+  .dl-sidebar.dl-sidebar-open {
+    left: 0 !important;
+  }
+  .dl-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.5);
+    z-index: 49;
+    animation: dlFadeIn 0.18s ease;
+  }
+  .dl-workspace {
+    margin-left: 0 !important;
+    width: 100% !important;
+  }
+  .dl-topbar {
+    padding: 0 16px !important;
+  }
+  .dl-topbar-brand { display: flex !important; }
+  .dl-topbar-search { max-width: 180px !important; }
+  .dl-profile-name { display: none !important; }
+  .dl-hamburger { display: flex !important; }
+  .dl-main { padding: 16px 16px 28px !important; }
+
+  @keyframes dlFadeIn {
+    from { opacity: 0; }
+    to   { opacity: 1; }
+  }
+}
+
+/* ── Mobile (≤ 480px) ── */
+@media (max-width: 480px) {
+  .dl-topbar { gap: 8px !important; }
+  .dl-topbar-search { display: none !important; }
+}
