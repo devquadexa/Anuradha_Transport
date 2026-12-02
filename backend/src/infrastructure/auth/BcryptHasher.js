@@ -1,18 +1,14 @@
+const bcrypt = require('bcryptjs');
 const IHasher = require('../../application/interfaces/IHasher');
 
-/**
- * Plain-text hasher for development/testing only.
- * Stores passwords as-is without hashing.
- * DO NOT use in production!
- */
-class PlainTextHasher extends IHasher {
-  async hash(plainText) {
-    return plainText;
+class BcryptHasher extends IHasher {
+  async hash(plainText, saltRounds = 10) {
+    return bcrypt.hash(plainText, saltRounds);
   }
 
   async compare(plainText, hash) {
-    return plainText === hash;
+    return bcrypt.compare(plainText, hash);
   }
 }
 
-module.exports = new PlainTextHasher();
+module.exports = new BcryptHasher();

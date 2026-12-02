@@ -15,6 +15,9 @@ const notFound = require('./middleware/notFound');
 
 const app = express();
 
+// Trust Nginx reverse proxy (required for express-rate-limit and correct IP detection)
+app.set('trust proxy', 1);
+
 // Security & parsing middleware
 app.use(helmet());
 app.use(cors({ origin: env.cors.origin, credentials: true }));

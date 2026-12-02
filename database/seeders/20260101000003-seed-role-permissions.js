@@ -52,12 +52,13 @@ module.exports = {
       'users:update',
     ]);
 
-    // DRIVER: can read trips (own only, scoped in application layer) and
-    // create their own trips (backend auto-assigns the creating driver).
+    // DRIVER: can read trips (own only, scoped in application layer),
+    // create their own trips (backend auto-assigns the creating driver),
+    // and read customers (read-only view of the customers page).
     // Own-profile access goes through GET /auth/me (no permission required
     // beyond being authenticated), so no `users:read` permission is granted
     // here - that would otherwise allow listing all users.
-    assign(driver.id, ['trips:read', 'trips:create']);
+    assign(driver.id, ['trips:read', 'trips:create', 'customers:read']);
 
     await queryInterface.bulkInsert('role_permissions', rows);
   },
