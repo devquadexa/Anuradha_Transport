@@ -80,7 +80,7 @@ export default function LoginPage() {
         </div>
 
         {/* Hero text */}
-        <div style={S.heroText}>
+        <div style={S.heroText} className="lp-hero">
           <p style={S.controlTowerLabel}>Control tower</p>
           <h1 style={S.heroHeading} className="lp-hero-heading">
             Every shipment,<br />
@@ -99,14 +99,14 @@ export default function LoginPage() {
       {/* ── Sign-in panel ── */}
       <section style={S.panel} className="lp-panel">
         <div style={S.form}>
-          <h2 style={S.formTitle}>Sign in</h2>
-          <p style={S.formSub}>Access your trips, drivers and deliveries.</p>
+          <h2 style={S.formTitle} className="lp-title">Sign in</h2>
+          <p style={S.formSub} className="lp-sub">Access your trips, drivers and deliveries.</p>
 
           {serverError && (
             <div role="alert" style={S.errorBanner}>{serverError}</div>
           )}
 
-          <form onSubmit={handleSubmit(onSubmit)} noValidate style={S.fields}>
+          <form onSubmit={handleSubmit(onSubmit)} noValidate style={S.fields} className="lp-fields">
             {/* Email */}
             <div>
               <label htmlFor="email" style={S.label}>Work email</label>
@@ -182,7 +182,7 @@ export default function LoginPage() {
             </button>
           </form>
 
-          <p style={S.securityNote}>
+          <p style={S.securityNote} className="lp-note">
             <LockIcon />
             Restricted to authorised personnel. Sessions are monitored.
           </p>
