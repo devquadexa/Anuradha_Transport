@@ -1,18 +1,8 @@
-import {
-  Dialog,
-  DialogContent,
-  DialogActions,
-  Button,
-  Typography,
-  IconButton,
-  Box,
-  Divider,
-} from '@mui/material';
-import CloseIcon from '@mui/icons-material/Close';
-import WarningAmberIcon from '@mui/icons-material/WarningAmber';
+import { useEffect } from 'react';
 
 /**
- * Reusable confirmation dialog for destructive actions (delete, etc).
+ * Confirmation dialog — custom design system (no MUI).
+ * Props: open, title, message, confirmLabel, cancelLabel, confirmColor, loading, onConfirm, onClose
  */
 export default function ConfirmDialog({
   open,
@@ -25,51 +15,66 @@ export default function ConfirmDialog({
   onConfirm,
   onClose,
 }) {
+  // ESC to close
+  useEffect(() => {
+    if (!open) return;
+    const fn = (e) => { if (e.key === 'Escape') onClose?.(); };
+    document.addEventListener('keydown', fn);
+    return () => document.removeEventListener('keydown', fn);
+  }, [open, onClose]);
+
+  if (!open) return null;
+
   return (
-    <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth>
-      {/* Header */}
-      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', px: 3, pt: 3, pb: 2 }}>
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-          <Box
-            sx={{
-              width: 42,
-              height: 42,
-              borderRadius: 2.5,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              bgcolor: (t) => (confirmColor === 'error' ? 'rgba(220,38,38,0.12)' : 'rgba(217,119,6,0.14)'),
-              color: confirmColor === 'error' ? 'error.main' : 'warning.main',
-            }}
+    <div className="modal-backdrop" onClick={(e) => { if (e.target === e.currentTarget) onClose?.(); }}>
+      <div className="modal-box" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+        {/* Header */}
+        <div className="modal-head">
+          <div className={`modal-warn-icon${confirmColor === 'warning' ? ' warning' : ''}`}>
+            <WarningIcon />
+          </div>
+          <span id="confirm-title" className="modal-title">{title}</span>
+          <button type="button" className="modal-close" onClick={onClose} aria-label="Close">
+            <CloseIcon />
+          </button>
+        </div>
+        <div className="modal-divider" />
+
+        {/* Body */}
+        <div className="modal-body">{message}</div>
+        <div className="modal-divider" />
+
+        {/* Footer */}
+        <div className="modal-foot">
+          <button type="button" className="btn btn-secondary" onClick={onClose} disabled={loading}>
+            {cancelLabel}
+          </button>
+          <button
+            type="button"
+            className={`btn ${confirmColor === 'error' ? 'btn-danger' : 'btn-primary'}`}
+            onClick={onConfirm}
+            disabled={loading}
           >
-            <WarningAmberIcon />
-          </Box>
-          <Typography variant="h6" sx={{ fontWeight: 700 }}>
-            {title}
-          </Typography>
-        </Box>
-        <IconButton onClick={onClose} size="small" sx={{ color: 'text.secondary' }}>
-          <CloseIcon />
-        </IconButton>
-      </Box>
+            {loading ? 'Processing…' : confirmLabel}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
 
-      <Divider />
+function WarningIcon() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+      <path d="M12 3l10 18H2z" /><path d="M12 10v4M12 17.5v.5" />
+    </svg>
+  );
+}
 
-      <DialogContent sx={{ px: 3, py: 3 }}>
-        <Typography variant="body1" sx={{ color: 'text.secondary' }}>
-          {message}
-        </Typography>
-      </DialogContent>
-
-      <Divider />
-      <DialogActions sx={{ px: 3, py: 2 }}>
-        <Button onClick={onClose} disabled={loading} variant="outlined" color="inherit">
-          {cancelLabel}
-        </Button>
-        <Button onClick={onConfirm} color={confirmColor} variant="contained" disabled={loading}>
-          {confirmLabel}
-        </Button>
-      </DialogActions>
-    </Dialog>
+function CloseIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+      <path d="M18 6L6 18M6 6l12 12" />
+    </svg>
   );
 }

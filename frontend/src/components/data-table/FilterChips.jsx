@@ -1,40 +1,21 @@
-import { Chip, Stack } from '@mui/material';
-
 /**
- * Horizontally scrolling filter pills - the phone-friendly replacement for a
- * status dropdown. Pair it with a `display: { xs: 'none', sm: 'block' }`
- * select so each breakpoint shows one control.
- *   options: [{ value, label }]   value: current value ('' = all)
+ * Horizontally-scrolling filter pills — custom design system (no MUI).
+ * Visible on mobile only (hidden on ≥700px where the select dropdown shows).
+ * options: [{ value, label }]   value: current value
  */
 export default function FilterChips({ options, value, onChange }) {
   return (
-    <Stack
-      direction="row"
-      sx={{
-        display: { xs: 'flex', sm: 'none' },
-        gap: 0.75,
-        overflowX: 'auto',
-        mx: -0.5,
-        px: 0.5,
-        pb: 0.25,
-        scrollbarWidth: 'none',
-        '&::-webkit-scrollbar': { display: 'none' },
-      }}
-    >
-      {options.map((o) => {
-        const selected = value === o.value;
-        return (
-          <Chip
-            key={o.value || 'all'}
-            label={o.label}
-            clickable
-            onClick={() => onChange(o.value)}
-            color={selected ? 'primary' : 'default'}
-            variant={selected ? 'filled' : 'outlined'}
-            sx={{ textTransform: 'capitalize', fontWeight: selected ? 600 : 500, height: 32, flexShrink: 0 }}
-          />
-        );
-      })}
-    </Stack>
+    <div className="filter-chips dt-mobile-only" style={{ marginBottom: 4 }}>
+      {options.map((o) => (
+        <button
+          key={String(o.value)}
+          type="button"
+          className={`filter-chip${value === o.value ? ' active' : ''}`}
+          onClick={() => onChange(o.value)}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
   );
 }

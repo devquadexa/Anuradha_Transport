@@ -1,162 +1,185 @@
-import { useRef } from 'react';
-import { GoogleMap, Marker, useJsApiLoader, StandaloneSearchBox } from '@react-google-maps/api';
-import { Box, TextField, InputAdornment, Typography } from '@mui/material';
-import SearchIcon from '@mui/icons-material/Search';
-import { GOOGLE_MAPS_API_KEY, GOOGLE_MAPS_LIBRARIES, SRI_LANKA_CENTER, SRI_LANKA_BOUNDS } from '../../../config/googleMaps';
+import { useState, useEffect, useRef, useCallback } from 'react';
+import { MapContainer, TileLayer, Marker, useMap } from 'react-leaflet';
+import L from 'leaflet';
+import { OSM_TILE_URL, OSM_ATTRIBUTION, SRI_LANKA_CENTER, PHOTON_BASE } from '../../../config/googleMaps';
 
-const mapContainerStyle = { width: '100%', height: '100%' };
+const pinIcon = L.divIcon({
+  html: `<svg width="22" height="30" viewBox="0 0 22 30" xmlns="http://www.w3.org/2000/svg"><path d="M11 0C4.9 0 0 4.9 0 11c0 8.3 11 19 11 19s11-10.7 11-19C22 4.9 17.1 0 11 0z" fill="#1E3A8A"/><circle cx="11" cy="11" r="4.5" fill="white"/></svg>`,
+  className: '',
+  iconSize: [22, 30],
+  iconAnchor: [11, 30],
+  popupAnchor: [0, -30],
+});
 
-const mapOptions = {
-  disableDefaultUI: true,
-  zoomControl: true,
-  clickableIcons: false,
-  minZoom: 6,
-};
+async function photonSearch(query) {
+  if (!query || query.trim().length < 2) return [];
+  try {
+    const q = encodeURIComponent(query.trim() + ' Sri Lanka');
+    const bbox = '79.0,5.5,82.5,10.2';
+    const res = await fetch(`${PHOTON_BASE}/?q=${q}&limit=6&lang=en&bbox=${bbox}`);
+    if (!res.ok) return [];
+    const data = await res.json();
+    return data.features || [];
+  } catch {
+    return [];
+  }
+}
 
-function parsePlace(place) {
-  const comps = place.address_components || [];
-  const get = (type) => comps.find((c) => c.types.includes(type))?.long_name || '';
-
-  const city =
-    get('locality') ||
-    get('administrative_area_level_2') ||
-    get('postal_town') ||
-    get('administrative_area_level_1') ||
-    '';
-  const country = get('country') || '';
-
-  const streetNumber = get('street_number');
-  const route = get('route');
-  const street = [streetNumber, route].filter(Boolean).join(' ');
-  const premise = get('premise') || get('subpremise');
-  const sublocality =
-    get('sublocality') ||
-    get('sublocality_level_1') ||
-    get('neighborhood') ||
-    get('administrative_area_level_3') ||
-    '';
+function parsePhotonFeature(feature) {
+  const p = feature.properties;
+  const [lng, lat] = feature.geometry.coordinates;
+  const name = p.name || '';
+  const street = p.street || '';
+  const housenumber = p.housenumber || '';
+  const city = p.city || p.town || p.village || p.county || '';
+  const district = p.district || p.suburb || '';
+  const country = p.country || 'Sri Lanka';
 
   let addressLine1 = '';
-  let addressLine2 = '';
-  const name = place.name || '';
-  const nameIsStreet = name && route && name.toLowerCase().includes(route.toLowerCase());
-
-  if (name && !nameIsStreet && name !== street) {
+  if (name && name !== street) {
     addressLine1 = name;
-    addressLine2 = [premise, street].filter(Boolean).join(', ') || sublocality;
+  } else if (housenumber && street) {
+    addressLine1 = `${housenumber} ${street}`;
   } else {
-    addressLine1 = [premise, street].filter(Boolean).join(', ') || name || '';
-    addressLine2 = sublocality;
+    addressLine1 = street || name;
   }
-  if (!addressLine1) addressLine1 = place.formatted_address || '';
 
-  const loc = place.geometry?.location;
   return {
-    addressLine1,
-    addressLine2,
+    addressLine1: addressLine1 || city,
+    addressLine2: district && !addressLine1.includes(district) ? district : '',
     city,
     country,
-    latitude: loc ? loc.lat() : null,
-    longitude: loc ? loc.lng() : null,
-    formattedAddress: place.formatted_address || '',
+    latitude: lat,
+    longitude: lng,
+    formattedAddress: [name || street, city, country].filter(Boolean).join(', '),
+    _displayPrimary: addressLine1 || city,
+    _displaySecondary: [district, city, country].filter(Boolean).join(', '),
   };
 }
 
-/**
- * Google Places search box only. Calls `onSelect` with parsed address parts.
- * Kept separate from the map so each can be placed full-width in the form
- * (a full-width map avoids the column-width sizing issues of a side map).
- */
+function MapFly({ position }) {
+  const map = useMap();
+  useEffect(() => {
+    if (position) map.flyTo([position.lat, position.lng], 16, { duration: 0.8 });
+  }, [position, map]);
+  return null;
+}
+
 export function AddressSearchBox({ onSelect }) {
-  const { isLoaded } = useJsApiLoader({
-    googleMapsApiKey: GOOGLE_MAPS_API_KEY,
-    libraries: GOOGLE_MAPS_LIBRARIES,
-  });
-  const searchBoxRef = useRef(null);
+  const [query, setQuery] = useState('');
+  const [suggestions, setSuggestions] = useState([]);
+  const [open, setOpen] = useState(false);
+  const debounceRef = useRef(null);
+  const containerRef = useRef(null);
 
-  const handlePlacesChanged = () => {
-    const places = searchBoxRef.current?.getPlaces();
-    if (!places || places.length === 0) return;
-    const place = places[0];
-    if (!place.geometry?.location) return;
-    onSelect?.(parsePlace(place));
+  useEffect(() => {
+    const handler = (e) => {
+      if (containerRef.current && !containerRef.current.contains(e.target)) setOpen(false);
+    };
+    document.addEventListener('mousedown', handler);
+    return () => document.removeEventListener('mousedown', handler);
+  }, []);
+
+  const handleChange = (e) => {
+    const val = e.target.value;
+    setQuery(val);
+    clearTimeout(debounceRef.current);
+    if (!val.trim()) { setSuggestions([]); setOpen(false); return; }
+    debounceRef.current = setTimeout(async () => {
+      const results = await photonSearch(val);
+      setSuggestions(results);
+      setOpen(results.length > 0);
+    }, 300);
   };
 
-  const input = (
-    <TextField
-      placeholder="Search address to auto-fill and pin on the map"
-      size="small"
-      fullWidth
-      InputProps={{
-        startAdornment: (
-          <InputAdornment position="start">
-            <SearchIcon fontSize="small" color="action" />
-          </InputAdornment>
-        ),
-      }}
-    />
-  );
-
-  if (!isLoaded) return input;
+  const handleSelect = useCallback((feature) => {
+    const parsed = parsePhotonFeature(feature);
+    setQuery(parsed._displayPrimary);
+    setSuggestions([]);
+    setOpen(false);
+    onSelect?.(parsed);
+  }, [onSelect]);
 
   return (
-    <StandaloneSearchBox
-      onLoad={(ref) => { searchBoxRef.current = ref; }}
-      onPlacesChanged={handlePlacesChanged}
-      bounds={SRI_LANKA_BOUNDS}
-    >
-      {input}
-    </StandaloneSearchBox>
+    <div ref={containerRef} style={{ position: 'relative', width: '100%' }}>
+      <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+        <span style={{ position: 'absolute', left: 10, color: 'var(--t4)', pointerEvents: 'none' }}>
+          <SearchSvg />
+        </span>
+        <input
+          type="text"
+          className="field-input"
+          style={{ paddingLeft: 34 }}
+          placeholder="Search address to auto-fill and pin on the map"
+          value={query}
+          onChange={handleChange}
+          onFocus={() => suggestions.length > 0 && setOpen(true)}
+          autoComplete="off"
+        />
+      </div>
+      {open && suggestions.length > 0 && (
+        <div style={{
+          position: 'absolute', top: 'calc(100% + 4px)', left: 0, right: 0, zIndex: 9000,
+          background: 'var(--surface)', border: '1px solid var(--border)',
+          borderRadius: 'var(--r-md)', boxShadow: '0 6px 24px rgba(0,0,0,0.13)',
+          maxHeight: 260, overflowY: 'auto',
+        }}>
+          {suggestions.map((f, i) => {
+            const p = parsePhotonFeature(f);
+            return (
+              <button
+                key={i}
+                type="button"
+                onClick={() => handleSelect(f)}
+                style={{
+                  display: 'block', width: '100%', textAlign: 'left', border: 'none',
+                  padding: '10px 14px', background: 'transparent', cursor: 'pointer',
+                  borderBottom: i < suggestions.length - 1 ? '1px solid var(--border)' : 'none',
+                }}
+                onMouseEnter={(e) => { e.currentTarget.style.background = 'var(--navy-muted)'; }}
+                onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; }}
+              >
+                <div style={{ fontSize: '0.88em', fontWeight: 600, color: 'var(--t1)' }}>{p._displayPrimary}</div>
+                {p._displaySecondary && (
+                  <div style={{ fontSize: '0.78em', color: 'var(--t3)', marginTop: 1 }}>{p._displaySecondary}</div>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
   );
 }
 
-/**
- * Full-width map banner. Rendered as a block that spans the whole section, so
- * there is no narrow column for Google Maps to mis-measure.
- */
 export function AddressMap({ position = null, height = 260 }) {
-  const { isLoaded } = useJsApiLoader({
-    googleMapsApiKey: GOOGLE_MAPS_API_KEY,
-    libraries: GOOGLE_MAPS_LIBRARIES,
-  });
-  const mapRef = useRef(null);
-
-  const center = position || SRI_LANKA_CENTER;
-  const zoom = position ? 16 : 8;
-
-  if (mapRef.current && position) {
-    mapRef.current.panTo(position);
-  }
-
-  const boxSx = {
-    width: '100%',
-    height,
-    borderRadius: 2,
-    overflow: 'hidden',
-    border: '1px solid',
-    borderColor: 'divider',
-    bgcolor: 'background.paper',
-  };
-
-  if (!isLoaded) {
-    return (
-      <Box sx={{ ...boxSx, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-        <Typography variant="body2" sx={{ color: 'text.secondary' }}>Loading map…</Typography>
-      </Box>
-    );
-  }
+  const center = position ? [position.lat, position.lng] : [SRI_LANKA_CENTER.lat, SRI_LANKA_CENTER.lng];
 
   return (
-    <Box sx={boxSx}>
-      <GoogleMap
-        mapContainerStyle={mapContainerStyle}
+    <div style={{ width: '100%', height, borderRadius: 'var(--r-md)', overflow: 'hidden', border: '1px solid var(--border)' }}>
+      <MapContainer
         center={center}
-        zoom={zoom}
-        options={mapOptions}
-        onLoad={(map) => { mapRef.current = map; }}
+        zoom={position ? 16 : 8}
+        style={{ width: '100%', height: '100%' }}
+        zoomControl
+        scrollWheelZoom={false}
       >
-        {position && <Marker position={position} />}
-      </GoogleMap>
-    </Box>
+        <TileLayer url={OSM_TILE_URL} attribution={OSM_ATTRIBUTION} />
+        {position && (
+          <>
+            <MapFly position={position} />
+            <Marker position={[position.lat, position.lng]} icon={pinIcon} />
+          </>
+        )}
+      </MapContainer>
+    </div>
+  );
+}
+
+function SearchSvg() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+    </svg>
   );
 }

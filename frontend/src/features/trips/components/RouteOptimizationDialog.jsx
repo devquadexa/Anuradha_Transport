@@ -13,134 +13,131 @@ import {
 } from '@mui/material';
 import StraightenIcon from '@mui/icons-material/Straighten';
 import NavigationIcon from '@mui/icons-material/Navigation';
-import { GoogleMap, DirectionsRenderer, useJsApiLoader } from '@react-google-maps/api';
-import { GOOGLE_MAPS_API_KEY, GOOGLE_MAPS_LIBRARIES, SRI_LANKA_CENTER } from '../../../config/googleMaps';
+import { MapContainer, TileLayer, Polyline, Marker, useMap } from 'react-leaflet';
+import L from 'leaflet';
+import { SRI_LANKA_CENTER, OSM_TILE_URL, OSM_ATTRIBUTION, OSRM_BASE } from '../../../config/googleMaps';
 
-const mapContainerStyle = { width: '100%', height: '280px' };
+const originIcon = L.divIcon({
+  html: `<svg width="22" height="30" viewBox="0 0 22 30" xmlns="http://www.w3.org/2000/svg"><path d="M11 0C4.9 0 0 4.9 0 11c0 8.3 11 19 11 19s11-10.7 11-19C22 4.9 17.1 0 11 0z" fill="#16A34A"/><circle cx="11" cy="11" r="4.5" fill="white"/></svg>`,
+  className: '', iconSize: [22, 30], iconAnchor: [11, 30], popupAnchor: [0, -30],
+});
+const destIcon = L.divIcon({
+  html: `<svg width="22" height="30" viewBox="0 0 22 30" xmlns="http://www.w3.org/2000/svg"><path d="M11 0C4.9 0 0 4.9 0 11c0 8.3 11 19 11 19s11-10.7 11-19C22 4.9 17.1 0 11 0z" fill="#DC2626"/><circle cx="11" cy="11" r="4.5" fill="white"/></svg>`,
+  className: '', iconSize: [22, 30], iconAnchor: [11, 30], popupAnchor: [0, -30],
+});
+
+const mapContainerStyle = { width: '100%', height: '260px' };
+
+function FitRoute({ coords }) {
+  const map = useMap();
+  useEffect(() => {
+    if (coords && coords.length > 1) {
+      map.fitBounds(coords.map(([lng, lat]) => [lat, lng]), { padding: [24, 24] });
+    }
+  }, [coords, map]);
+  return null;
+}
+
+async function nominatimGeocode(place) {
+  const q = encodeURIComponent(place + (place.includes('Sri Lanka') ? '' : ', Sri Lanka'));
+  const res = await fetch(`https://nominatim.openstreetmap.org/search?q=${q}&format=json&limit=1&countrycodes=lk`, {
+    headers: { 'User-Agent': 'AnutadhaTMS/1.0' },
+  });
+  if (!res.ok) return null;
+  const data = await res.json();
+  if (data.length === 0) return null;
+  return { lat: parseFloat(data[0].lat), lng: parseFloat(data[0].lon) };
+}
+
+async function fetchOsrmRoute(originLatLng, destLatLng) {
+  const url = `${OSRM_BASE}/${originLatLng.lng},${originLatLng.lat};${destLatLng.lng},${destLatLng.lat}?overview=full&geometries=geojson`;
+  const res = await fetch(url);
+  if (!res.ok) throw new Error('OSRM unavailable');
+  const data = await res.json();
+  if (data.code !== 'Ok' || !data.routes?.length) throw new Error('No route found');
+  const route = data.routes[0];
+  return {
+    distanceKm: Math.round((route.distance / 1000) * 100) / 100,
+    durationMin: Math.round(route.duration / 60),
+    // GeoJSON coordinates are [lng, lat] pairs
+    coords: route.geometry.coordinates,
+    midpoint: route.geometry.coordinates[Math.floor(route.geometry.coordinates.length / 2)],
+  };
+}
+
+function formatTime(minutes) {
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  return h > 0 ? `${h}h ${m}m` : `${m} min`;
+}
 
 export default function RouteOptimizationDialog({ open, trip, onClose, onStartTrip }) {
-  const { isLoaded } = useJsApiLoader({
-    googleMapsApiKey: GOOGLE_MAPS_API_KEY,
-    libraries: GOOGLE_MAPS_LIBRARIES,
-  });
-
   const [loading, setLoading] = useState(true);
-  const [directions, setDirections] = useState(null);
-  const [routes, setRoutes] = useState([]);
-  const [selectedRoute, setSelectedRoute] = useState(0);
+  const [route, setRoute] = useState(null);
+  const [originCoords, setOriginCoords] = useState(null);
+  const [destCoords, setDestCoords] = useState(null);
   const [error, setError] = useState(null);
 
   useEffect(() => {
-    if (!open || !trip || !isLoaded || !window.google) return;
+    if (!open || !trip) return;
 
-    const calculateRoute = async () => {
+    const calculate = async () => {
       setLoading(true);
       setError(null);
-      setDirections(null);
-      setRoutes([]);
-      setSelectedRoute(0);
+      setRoute(null);
+      setOriginCoords(null);
+      setDestCoords(null);
 
       try {
-        const directionsService = new window.google.maps.DirectionsService();
         const stops = trip.stops || [];
-
-        if (stops.length === 0) {
-          setError('No stops defined for this trip');
-          setLoading(false);
-          return;
-        }
-
-        // Only calculate route to the NEXT pending stop
         const nextPendingStop = stops.find((s) => s.status !== 'delivered');
         if (!nextPendingStop) {
           setError('All stops are already delivered');
           setLoading(false);
           return;
         }
+        if (stops.length === 0) {
+          setError('No stops defined for this trip');
+          setLoading(false);
+          return;
+        }
 
-        // Find where we're coming from (last delivered stop, or origin)
         const nextIndex = stops.findIndex((s) => s.id === nextPendingStop.id);
         const previousStop = nextIndex > 0 ? stops[nextIndex - 1] : null;
         const originName = previousStop ? previousStop.locationName : trip.origin;
+        const destName = nextPendingStop.locationName;
 
-        const origin = originName + ', Sri Lanka';
-        const destination = nextPendingStop.locationName + ', Sri Lanka';
+        // Geocode both endpoints (rate-limit safe: sequential)
+        const [oCoords, dCoords] = await Promise.all([
+          nominatimGeocode(originName),
+          nominatimGeocode(destName),
+        ]);
 
-        const result = await directionsService.route({
-          origin,
-          destination,
-          provideRouteAlternatives: true,
-          travelMode: window.google.maps.TravelMode.DRIVING,
-          drivingOptions: {
-            departureTime: new Date(),
-            trafficModel: window.google.maps.TrafficModel.BEST_GUESS,
-          },
-          region: 'lk',
-        });
-
-        if (result.status === 'OK') {
-          setDirections(result);
-
-          const parsed = result.routes.map((route, idx) => {
-            let totalM = 0;
-            let totalS = 0;
-            let totalTrafficS = 0;
-            route.legs.forEach((leg) => {
-              totalM += leg.distance.value;
-              totalS += leg.duration.value;
-              // duration_in_traffic is available when departureTime is set
-              totalTrafficS += leg.duration_in_traffic ? leg.duration_in_traffic.value : leg.duration.value;
-            });
-
-            const trafficDelay = totalTrafficS - totalS;
-            let trafficLevel = 'light';
-            if (trafficDelay > 600) trafficLevel = 'moderate'; // >10 min delay
-            if (trafficDelay > 1800) trafficLevel = 'heavy'; // >30 min delay
-
-            // Extract a midpoint from the route path to use as waypoint in Google Maps URL
-            const overviewPath = route.overview_path;
-            let midpoint = null;
-            if (overviewPath && overviewPath.length > 2) {
-              const midIdx = Math.floor(overviewPath.length / 2);
-              midpoint = { lat: overviewPath[midIdx].lat(), lng: overviewPath[midIdx].lng() };
-            }
-
-            return {
-              index: idx,
-              summary: route.summary || `Route ${idx + 1}`,
-              distance: (totalM / 1000).toFixed(1),
-              distanceValue: totalM,
-              duration: formatTime(totalS),
-              durationInTraffic: formatTime(totalTrafficS),
-              trafficDelay: trafficDelay > 60 ? `+${formatTime(trafficDelay)}` : null,
-              trafficLevel,
-              warnings: route.warnings || [],
-              midpoint,
-            };
-          });
-
-          parsed.sort((a, b) => a.distanceValue - b.distanceValue);
-          setRoutes(parsed);
-          setSelectedRoute(parsed[0]?.index || 0);
-        } else {
-          setError('Could not find route. Check location names.');
+        if (!oCoords || !dCoords) {
+          setError('Could not locate one or both stops. Check location names.');
+          setLoading(false);
+          return;
         }
-      } catch {
-        setError('Failed to calculate route.');
+
+        setOriginCoords(oCoords);
+        setDestCoords(dCoords);
+
+        const result = await fetchOsrmRoute(oCoords, dCoords);
+        setRoute({ ...result, originName, destName });
+      } catch (err) {
+        setError(err.message || 'Failed to calculate route.');
       }
       setLoading(false);
     };
 
-    calculateRoute();
-  }, [open, trip, isLoaded]);
-
-  function formatTime(seconds) {
-    const h = Math.floor(seconds / 3600);
-    const m = Math.floor((seconds % 3600) / 60);
-    return h > 0 ? `${h}h ${m}m` : `${m} min`;
-  }
+    calculate();
+  }, [open, trip]);
 
   if (!open) return null;
+
+  const polylinePositions = route?.coords
+    ? route.coords.map(([lng, lat]) => [lat, lng])
+    : [];
 
   return (
     <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth>
@@ -151,7 +148,7 @@ export default function RouteOptimizationDialog({ open, trip, onClose, onStartTr
           </Box>
           <Box>
             <Typography variant="h6" sx={{ fontWeight: 700 }}>Suggested Route</Typography>
-            <Typography variant="caption" sx={{ color: 'text.secondary' }}>Best route calculated for minimum distance</Typography>
+            <Typography variant="caption" sx={{ color: 'text.secondary' }}>Best route to next delivery stop</Typography>
           </Box>
         </Stack>
       </Box>
@@ -160,7 +157,7 @@ export default function RouteOptimizationDialog({ open, trip, onClose, onStartTr
         {loading && (
           <Box sx={{ py: 6, textAlign: 'center' }}>
             <CircularProgress size={32} />
-            <Typography variant="body2" sx={{ color: 'text.secondary', mt: 2 }}>Finding the best route...</Typography>
+            <Typography variant="body2" sx={{ color: 'text.secondary', mt: 2 }}>Finding the best route…</Typography>
           </Box>
         )}
 
@@ -170,103 +167,82 @@ export default function RouteOptimizationDialog({ open, trip, onClose, onStartTr
           </Box>
         )}
 
-        {!loading && directions && routes.length > 0 && (
+        {!loading && route && (
           <Stack spacing={2}>
             {/* Map */}
             <Box sx={{ borderRadius: 2, overflow: 'hidden', border: '1px solid', borderColor: 'divider' }}>
-              <GoogleMap
-                mapContainerStyle={mapContainerStyle}
-                center={SRI_LANKA_CENTER}
+              <MapContainer
+                center={[SRI_LANKA_CENTER.lat, SRI_LANKA_CENTER.lng]}
                 zoom={8}
-                options={{ disableDefaultUI: true, zoomControl: true }}
+                style={mapContainerStyle}
+                zoomControl
               >
-                <DirectionsRenderer directions={directions} routeIndex={selectedRoute} />
-              </GoogleMap>
+                <TileLayer url={OSM_TILE_URL} attribution={OSM_ATTRIBUTION} />
+                {polylinePositions.length > 1 && (
+                  <>
+                    <Polyline positions={polylinePositions} color="#1E3A8A" weight={4} opacity={0.85} />
+                    <FitRoute coords={route.coords} />
+                  </>
+                )}
+                {originCoords && <Marker position={[originCoords.lat, originCoords.lng]} icon={originIcon} />}
+                {destCoords && <Marker position={[destCoords.lat, destCoords.lng]} icon={destIcon} />}
+              </MapContainer>
             </Box>
 
-            {/* Route options */}
-            <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
-              {routes.length > 1 ? `${routes.length} routes available:` : 'Best route:'}
-            </Typography>
-
-            <Stack spacing={1}>
-              {routes.map((route, i) => (
-                <Paper
-                  key={route.index}
-                  elevation={0}
-                  onClick={() => setSelectedRoute(route.index)}
-                  sx={{
-                    p: 2,
-                    borderRadius: 2,
-                    border: '2px solid',
-                    borderColor: selectedRoute === route.index ? 'primary.main' : 'divider',
-                    bgcolor: selectedRoute === route.index ? 'primary.50' : 'background.paper',
-                    cursor: 'pointer',
-                    '&:hover': { borderColor: 'primary.light' },
-                  }}
-                >
-                  <Stack direction="row" spacing={2} sx={{ justifyContent: 'space-between', alignItems: 'center' }}>
-                    <Box sx={{ flex: 1, minWidth: 0 }}>
-                      <Stack direction="row" spacing={1} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
-                        <Typography variant="body2" noWrap sx={{ fontWeight: 600 }}>
-                          via {route.summary}
-                        </Typography>
-                        {i === 0 && <Chip label="Shortest" size="small" color="success" sx={{ height: 20, fontSize: 10 }} />}
-                      </Stack>
-                      {/* Time & Traffic */}
-                      <Stack direction="row" spacing={1} sx={{ alignItems: 'center', mt: 0.75 }}>
-                        <Chip
-                          size="small"
-                          label={route.durationInTraffic}
-                          variant="outlined"
-                          sx={{ height: 22, fontSize: 11 }}
-                        />
-                        {route.trafficDelay && (
-                          <Chip
-                            size="small"
-                            label={`Traffic: ${route.trafficDelay}`}
-                            color={route.trafficLevel === 'heavy' ? 'error' : route.trafficLevel === 'moderate' ? 'warning' : 'success'}
-                            sx={{ height: 22, fontSize: 10 }}
-                          />
-                        )}
-                        {!route.trafficDelay && (
-                          <Chip
-                            size="small"
-                            label="No traffic"
-                            color="success"
-                            variant="outlined"
-                            sx={{ height: 22, fontSize: 10 }}
-                          />
-                        )}
-                      </Stack>
-                      {route.warnings.length > 0 && (
-                        <Typography variant="caption" sx={{ color: 'warning.main', mt: 0.5, display: 'block' }}>
-                          ⚠️ {route.warnings[0]}
-                        </Typography>
-                      )}
-                    </Box>
+            {/* Route summary */}
+            <Paper elevation={0} sx={{ p: 2, borderRadius: 2, border: '2px solid', borderColor: 'primary.main', bgcolor: 'primary.50' }}>
+              <Stack direction="row" spacing={2} sx={{ justifyContent: 'space-between', alignItems: 'center' }}>
+                <Box sx={{ flex: 1, minWidth: 0 }}>
+                  <Typography variant="body2" sx={{ fontWeight: 600, mb: 0.5 }} noWrap>
+                    {route.originName} → {route.destName}
+                  </Typography>
+                  <Stack direction="row" spacing={1} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
                     <Chip
-                      icon={<StraightenIcon />}
-                      label={`${route.distance} km`}
                       size="small"
-                      color={selectedRoute === route.index ? 'primary' : 'default'}
-                      variant={selectedRoute === route.index ? 'filled' : 'outlined'}
-                      sx={{ fontSize: 12, height: 28, fontWeight: 700, flexShrink: 0 }}
+                      label={formatTime(route.durationMin)}
+                      variant="outlined"
+                      sx={{ height: 22, fontSize: 11 }}
+                    />
+                    <Chip
+                      size="small"
+                      label="Road distance"
+                      color="success"
+                      variant="outlined"
+                      sx={{ height: 22, fontSize: 10 }}
                     />
                   </Stack>
-                </Paper>
-              ))}
-            </Stack>
+                </Box>
+                <Chip
+                  icon={<StraightenIcon />}
+                  label={`${route.distanceKm} km`}
+                  size="small"
+                  color="primary"
+                  variant="filled"
+                  sx={{ fontSize: 12, height: 28, fontWeight: 700, flexShrink: 0 }}
+                />
+              </Stack>
+            </Paper>
+
+            <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+              Route via OpenStreetMap / OSRM. Travel time is estimated without real-time traffic.
+            </Typography>
           </Stack>
         )}
       </DialogContent>
 
       <DialogActions sx={{ px: 3, py: 2, gap: 1 }}>
         <Button onClick={onClose} variant="outlined">Close</Button>
-        <Button onClick={() => {
-          const selected = routes.find((r) => r.index === selectedRoute);
-          onStartTrip(selected?.midpoint || null);
-        }} variant="contained" startIcon={<NavigationIcon />} disabled={loading || !!error}>
+        <Button
+          onClick={() => {
+            const midpoint = route?.midpoint
+              ? { lat: route.midpoint[1], lng: route.midpoint[0] }
+              : null;
+            onStartTrip(midpoint);
+          }}
+          variant="contained"
+          startIcon={<NavigationIcon />}
+          disabled={loading || !!error}
+        >
           Start Trip
         </Button>
       </DialogActions>

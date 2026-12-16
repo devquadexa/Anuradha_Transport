@@ -1,34 +1,10 @@
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableContainer,
-  TableHead,
-  TableRow,
-  TableSortLabel,
-  Paper,
-  TablePagination,
-  Box,
-  CircularProgress,
-  Typography,
-  Stack,
-  Divider,
-  useMediaQuery,
-} from '@mui/material';
-import { useTheme } from '@mui/material/styles';
+import { useState, useEffect } from 'react';
 
 /**
- * Generic, reusable data table with server-side pagination/sorting.
- * Feature pages configure `columns` and pass paginated data + handlers -
- * no business logic lives here.
- *
+ * Generic paginated data table — custom design system (no MUI).
  * columns: [{ field, headerName, sortable?, render?(row) }]
- *
- * On small screens each row is rendered as a stacked card instead of a
- * horizontally-scrolling table row. Columns with a blank `headerName`
- * (e.g. an actions column) are rendered without a label as a card footer.
- * Pass `renderMobileCard(row, index)` to replace that layout with a custom card
- * (it owns its own container - see MobileCard).
+ * On narrow screens (<700px) renders mobile cards instead of a table row.
+ * Pass renderMobileCard(row, index) for a custom card layout (MobileCard).
  */
 export default function DataTable({
   columns,
@@ -43,194 +19,169 @@ export default function DataTable({
   onPageSizeChange,
   onSortChange,
   getRowId = (row) => row.id,
-  emptyMessage = 'No records found',
+  emptyMessage = 'No records found.',
   renderMobileCard,
 }) {
-  const theme = useTheme();
-  const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
+  const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
 
-  const renderCell = (col, row) => (col.render ? col.render(row) : row[col.field]);
+  // Page numbers: show up to 5 around current
+  function pageNums() {
+    const nums = [];
+    const start = Math.max(1, page - 2);
+    const end = Math.min(totalPages, page + 2);
+    for (let i = start; i <= end; i++) nums.push(i);
+    return nums;
+  }
 
-  const renderCards = () => {
-    if (!isLoading && rows.length === 0) {
-      return (
-        <Typography align="center" sx={{ color: 'text.secondary', py: 4 }}>
-          {emptyMessage}
-        </Typography>
-      );
-    }
+  const renderCell = (col, row) => (col.render ? col.render(row) : row[col.field] ?? '—');
 
-    return (
-      <Stack spacing={renderMobileCard ? 1.25 : 1.5} sx={{ p: renderMobileCard ? 0 : 1.5 }}>
-        {rows.map((row, index) => {
-          if (renderMobileCard) {
-            return <Box key={getRowId(row)}>{renderMobileCard(row, index)}</Box>;
-          }
-          const labelled = columns.filter((c) => c.headerName);
-          const unlabelled = columns.filter((c) => !c.headerName);
-          return (
-            <Paper key={getRowId(row)} variant="outlined" sx={{ p: 1.5 }}>
-              <Stack spacing={1} divider={<Divider flexItem />}>
-                {labelled.map((col) => (
-                  <Stack
-                    key={col.field}
-                    direction="row"
-                    spacing={1.5}
-                    sx={{ justifyContent: 'space-between', alignItems: 'flex-start' }}
-                  >
-                    <Typography
-                      variant="caption"
-                      sx={{ color: 'text.secondary', fontWeight: 600, textTransform: 'uppercase', flexShrink: 0, pt: 0.25 }}
-                    >
-                      {col.headerName}
-                    </Typography>
-                    <Box sx={{ textAlign: 'right', minWidth: 0 }}>{renderCell(col, row)}</Box>
-                  </Stack>
-                ))}
-              </Stack>
-              {unlabelled.length > 0 && (
-                <Box
-                  sx={{
-                    mt: 1.5,
-                    pt: 1,
-                    borderTop: 1,
-                    borderColor: 'divider',
-                    display: 'flex',
-                    justifyContent: 'flex-end',
-                  }}
-                >
-                  {unlabelled.map((col) => (
-                    <Box key={col.field}>{renderCell(col, row)}</Box>
-                  ))}
-                </Box>
-              )}
-            </Paper>
-          );
-        })}
-      </Stack>
-    );
+  const sortIcon = (field) => {
+    if (sortBy !== field) return <span className="dt-sort-arrow">↕</span>;
+    return <span className="dt-sort-arrow" style={{ color: 'var(--navy)' }}>{sortOrder === 'ASC' ? '↑' : '↓'}</span>;
   };
 
-  // Custom cards carry their own surface, so on phones they sit straight on the
-  // page instead of inside a second bordered container.
-  const flat = isMobile && !!renderMobileCard;
+  /* ── Empty / loading state shared between views ── */
+  const isEmpty = !isLoading && rows.length === 0;
 
   return (
-    <Paper
-      elevation={0}
-      sx={
-        flat
-          ? { bgcolor: 'transparent', border: 'none', borderRadius: 0, boxShadow: 'none' }
-          : {
-              borderRadius: 4,
-              border: '1px solid',
-              borderColor: 'divider',
-              overflow: 'hidden',
-              boxShadow: '0 10px 30px -18px rgba(37,99,235,0.35)',
-            }
-      }
-    >
-      <Box sx={{ position: 'relative', minHeight: 200 }}>
+    <div className="dt-root">
+      <div className="dt-loading-wrap" style={{ minHeight: isEmpty ? 240 : undefined }}>
+        {/* Loading overlay */}
         {isLoading && (
-          <Box
-            sx={{
-              position: 'absolute',
-              inset: 0,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              bgcolor: 'background.paper',
-              opacity: 0.7,
-              zIndex: 1,
-            }}
-          >
-            <CircularProgress size={28} />
-          </Box>
+          <div className="dt-loading-overlay">
+            <div className="dt-spinner" role="status" aria-label="Loading" />
+          </div>
         )}
 
-        {isMobile ? (
-          renderCards()
-        ) : (
-          <TableContainer sx={{ overflowX: 'auto' }}>
-            <Table
-              size="medium"
-              sx={{
-                minWidth: 650,
-                '& .MuiTableCell-root': { whiteSpace: 'nowrap' },
-                '& .MuiTableHead-root .MuiTableCell-root': {
-                  background: (t) =>
-                    t.palette.mode === 'dark' ? 'rgba(37,99,235,0.14)' : 'rgba(37,99,235,0.06)',
-                  color: 'text.secondary',
-                  fontWeight: 700,
-                  fontSize: 12,
-                  textTransform: 'uppercase',
-                  letterSpacing: 0.5,
-                  borderBottom: '1px solid',
-                  borderColor: 'divider',
-                },
-                '& .MuiTableBody-root .MuiTableRow-root:last-of-type .MuiTableCell-root': {
-                  borderBottom: 'none',
-                },
-              }}
-            >
-              <TableHead>
-                <TableRow>
+        {/* Empty state */}
+        {isEmpty && (
+          <div className="dt-empty">
+            <div className="dt-empty-icon">
+              <GridIcon />
+            </div>
+            <div className="dt-empty-title">No results</div>
+            <div className="dt-empty-sub">{emptyMessage}</div>
+          </div>
+        )}
+
+        {/* ── Desktop table ── */}
+        {!isEmpty && (
+          <div className="dt-table-wrap">
+            <table className="dt-table">
+              <thead>
+                <tr>
                   {columns.map((col) => (
-                    <TableCell key={col.field}>
+                    <th key={col.field}>
                       {col.sortable ? (
-                        <TableSortLabel
-                          active={sortBy === col.field}
-                          direction={sortBy === col.field ? sortOrder.toLowerCase() : 'asc'}
+                        <button
+                          type="button"
+                          className={`dt-sort-btn${sortBy === col.field ? ' active' : ''}`}
                           onClick={() => onSortChange?.(col.field)}
                         >
                           {col.headerName}
-                        </TableSortLabel>
-                      ) : (
-                        col.headerName
-                      )}
-                    </TableCell>
+                          {sortIcon(col.field)}
+                        </button>
+                      ) : col.headerName}
+                    </th>
                   ))}
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                {!isLoading && rows.length === 0 && (
-                  <TableRow>
-                    <TableCell colSpan={columns.length} align="center">
-                      <Typography sx={{ color: 'text.secondary', py: 4 }}>
-                        {emptyMessage}
-                      </Typography>
-                    </TableCell>
-                  </TableRow>
-                )}
+                </tr>
+              </thead>
+              <tbody>
                 {rows.map((row) => (
-                  <TableRow key={getRowId(row)} hover>
+                  <tr key={getRowId(row)}>
                     {columns.map((col) => (
-                      <TableCell key={col.field}>{renderCell(col, row)}</TableCell>
+                      <td key={col.field}>{renderCell(col, row)}</td>
                     ))}
-                  </TableRow>
+                  </tr>
                 ))}
-              </TableBody>
-            </Table>
-          </TableContainer>
+              </tbody>
+            </table>
+          </div>
         )}
-      </Box>
 
-      <TablePagination
-        component="div"
-        count={totalCount}
-        page={page - 1}
-        rowsPerPage={pageSize}
-        rowsPerPageOptions={flat ? [] : [10, 20, 50]}
-        onPageChange={(_, newPage) => onPageChange(newPage + 1)}
-        onRowsPerPageChange={(e) => onPageSizeChange(parseInt(e.target.value, 10))}
-        sx={{
-          borderTop: flat ? 'none' : '1px solid',
-          borderColor: 'divider',
-          color: 'text.secondary',
-          '.MuiTablePagination-toolbar': { flexWrap: 'wrap', justifyContent: 'center' },
-          '.MuiTablePagination-selectLabel, .MuiTablePagination-displayedRows': { fontSize: { xs: '0.75rem', sm: '0.875rem' } },
-        }}
-      />
-    </Paper>
+        {/* ── Mobile cards ── */}
+        {!isEmpty && (
+          <div className="dt-cards dt-mobile-only">
+            {rows.map((row, idx) => (
+              <div key={getRowId(row)}>
+                {renderMobileCard ? (
+                  renderMobileCard(row, idx)
+                ) : (
+                  <DefaultCard row={row} columns={columns} />
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Pagination */}
+      {totalCount > 0 && (
+        <div className="dt-pagination">
+          <div className="dt-page-size">
+            <span>Rows:</span>
+            <select value={pageSize} onChange={(e) => onPageSizeChange?.(parseInt(e.target.value, 10))}>
+              {[10, 20, 50].map((s) => <option key={s} value={s}>{s}</option>)}
+            </select>
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+            <span className="dt-pager-info">
+              {((page - 1) * pageSize) + 1}–{Math.min(page * pageSize, totalCount)} of {totalCount}
+            </span>
+            <div className="dt-pager-controls">
+              <button className="dt-pager-btn" disabled={page <= 1} onClick={() => onPageChange?.(1)} aria-label="First page">«</button>
+              <button className="dt-pager-btn" disabled={page <= 1} onClick={() => onPageChange?.(page - 1)} aria-label="Previous page">‹</button>
+              {pageNums().map((n) => (
+                <button
+                  key={n}
+                  className={`dt-pager-btn${n === page ? ' active' : ''}`}
+                  onClick={() => onPageChange?.(n)}
+                  aria-current={n === page ? 'page' : undefined}
+                >
+                  {n}
+                </button>
+              ))}
+              <button className="dt-pager-btn" disabled={page >= totalPages} onClick={() => onPageChange?.(page + 1)} aria-label="Next page">›</button>
+              <button className="dt-pager-btn" disabled={page >= totalPages} onClick={() => onPageChange?.(totalPages)} aria-label="Last page">»</button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* Default auto-generated mobile card when no renderMobileCard is provided */
+function DefaultCard({ row, columns }) {
+  const labelled   = columns.filter((c) => c.headerName);
+  const unlabelled = columns.filter((c) => !c.headerName);
+  const renderCell = (col) => (col.render ? col.render(row) : row[col.field] ?? '—');
+
+  return (
+    <div className="dt-card">
+      <div className="dt-card-body" style={{ padding: '12px 14px' }}>
+        {labelled.map((col) => (
+          <div key={col.field} className="dt-card-row">
+            <span className="dt-card-label">{col.headerName}</span>
+            <span className="dt-card-val">{renderCell(col)}</span>
+          </div>
+        ))}
+      </div>
+      {unlabelled.length > 0 && (
+        <div className="dt-card-foot">
+          {unlabelled.map((col) => <span key={col.field}>{renderCell(col)}</span>)}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function GridIcon() {
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+      <rect x="3" y="3" width="7" height="9" rx="1.5" /><rect x="14" y="3" width="7" height="5" rx="1.5" />
+      <rect x="14" y="12" width="7" height="9" rx="1.5" /><rect x="3" y="16" width="7" height="5" rx="1.5" />
+    </svg>
   );
 }

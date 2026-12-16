@@ -11,6 +11,7 @@ import DriverTripCreatePage from '../features/trips/pages/DriverTripCreatePage';
 import BusinessTripsPage from '../features/trips/pages/BusinessTripsPage';
 import LocationsListPage from '../features/locations/pages/LocationsListPage';
 import LiveTrackingPage from '../features/tracking/pages/LiveTrackingPage';
+import DriverTrackingPage from '../features/tracking/pages/DriverTrackingPage';
 import DriverStatusPage from '../features/drivers/pages/DriverStatusPage';
 
 export default function AppRouter() {
@@ -37,6 +38,10 @@ export default function AppRouter() {
 
           <Route element={<ProtectedRoute permissions={['trips:update']} />}>
             <Route path="/live-tracking" element={<LiveTrackingPage />} />
+          </Route>
+
+          <Route element={<ProtectedRoute permissions={['trips:read']} />}>
+            <Route path="/driver-tracking" element={<DriverTrackingPage />} />
           </Route>
 
           <Route element={<ProtectedRoute permissions={['drivers:read']} />}>

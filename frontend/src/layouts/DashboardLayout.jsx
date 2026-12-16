@@ -2,6 +2,7 @@ import { useState, useRef, useEffect } from 'react';
 import { Outlet, NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useThemeMode } from '../context/ThemeModeContext';
+import { useFontSize, FS_LEVELS } from '../contexts/FontSizeContext';
 import './DashboardLayout.css';
 
 const FONT = "'Instrument Sans', system-ui, sans-serif";
@@ -115,6 +116,13 @@ function SearchIcon() {
     </svg>
   );
 }
+function GpsIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="3" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3" /><circle cx="12" cy="12" r="8" strokeDasharray="2 4" />
+    </svg>
+  );
+}
 function HamburgerIcon() {
   return (
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
@@ -134,11 +142,14 @@ function LogoutIcon() {
 export default function DashboardLayout() {
   const { user, logout, hasPermission } = useAuth();
   const { mode, toggleMode } = useThemeMode();
+  const { level, change, levels } = useFontSize();
   const navigate = useNavigate();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [tripsOpen, setTripsOpen] = useState(true);
   const [dropdownOpen, setDropdownOpen] = useState(false);
+  const [fsOpen, setFsOpen] = useState(false);
   const dropdownRef = useRef(null);
+  const fsRef = useRef(null);
 
   const handleLogout = async () => {
     setDropdownOpen(false);
@@ -146,12 +157,11 @@ export default function DashboardLayout() {
     navigate('/login', { replace: true });
   };
 
-  // Close dropdown on outside click
+  // Close dropdowns on outside click
   useEffect(() => {
     function handler(e) {
-      if (dropdownRef.current && !dropdownRef.current.contains(e.target)) {
-        setDropdownOpen(false);
-      }
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target)) setDropdownOpen(false);
+      if (fsRef.current && !fsRef.current.contains(e.target)) setFsOpen(false);
     }
     document.addEventListener('mousedown', handler);
     return () => document.removeEventListener('mousedown', handler);
@@ -213,6 +223,13 @@ export default function DashboardLayout() {
             <PinIcon />
             <span style={{ flex: 1 }}>Live tracking</span>
             <span style={S.liveBadge}>LIVE</span>
+          </NavLink>
+        )}
+
+        {hasPermission('trips:read') && (
+          <NavLink to="/driver-tracking" className={({ isActive }) => `dl-nav-link${isActive ? ' active' : ''}`} style={S.navItem}>
+            <GpsIcon />
+            My GPS
           </NavLink>
         )}
 
@@ -322,6 +339,40 @@ export default function DashboardLayout() {
 
           {/* Right actions */}
           <div style={S.topbarRight}>
+            {/* Font size */}
+            <div ref={fsRef} style={{ position: 'relative' }}>
+              <button
+                type="button"
+                className="dl-topbar-btn"
+                aria-label="Adjust text size"
+                aria-expanded={fsOpen}
+                onClick={() => setFsOpen((o) => !o)}
+                title="Text size"
+                style={{ fontSize: 13, fontWeight: 700, letterSpacing: 0.5, gap: 2, fontFamily: FONT }}
+              >
+                Aa
+              </button>
+              {fsOpen && (
+                <div className="fs-panel">
+                  <p className="fs-panel-title">Text size</p>
+                  <div className="fs-options">
+                    {FS_LEVELS.map((l, i) => (
+                      <button
+                        key={l.label}
+                        type="button"
+                        className={`fs-btn${level === i ? ' active' : ''}`}
+                        onClick={() => { change(i); setFsOpen(false); }}
+                        title={l.label}
+                      >
+                        <span className="fs-btn-letter" style={{ fontSize: l.size }}>{l.letter}</span>
+                        <span className="fs-btn-label">{l.label}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+
             {/* Bell */}
             <button type="button" className="dl-topbar-btn" aria-label="Notifications" style={{ position: 'relative' }}>
               <BellIcon />

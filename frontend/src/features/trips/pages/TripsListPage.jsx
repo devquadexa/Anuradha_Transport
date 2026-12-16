@@ -1,16 +1,5 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Box, Button, Card, Divider, InputAdornment, TextField, MenuItem, Stack, IconButton, Typography, Chip, Pagination, Skeleton } from '@mui/material';
-import AddIcon from '@mui/icons-material/Add';
-import LocalShippingOutlinedIcon from '@mui/icons-material/LocalShippingOutlined';
-import DriverTripCard from '../components/DriverTripCard';
-import EditIcon from '@mui/icons-material/Edit';
-import DeleteIcon from '@mui/icons-material/Delete';
-import SearchIcon from '@mui/icons-material/Search';
-import PersonAddIcon from '@mui/icons-material/PersonAddAlt';
-import VisibilityIcon from '@mui/icons-material/Visibility';
-import ReceiptIcon from '@mui/icons-material/Receipt';
-import LocalShippingIcon from '@mui/icons-material/LocalShipping';
 import { useSnackbar } from 'notistack';
 import PageHeader from '../../../components/layout-elements/PageHeader';
 import DataTable from '../../../components/data-table/DataTable';
@@ -19,6 +8,7 @@ import TripFormDialog from '../components/TripFormDialog';
 import AssignDriverDialog from '../components/AssignDriverDialog';
 import TripDetailDrawer from '../components/TripDetailDrawer';
 import TripInvoiceDialog from '../components/TripInvoiceDialog';
+import DriverTripCard from '../components/DriverTripCard';
 import {
   useTripsList,
   useCreateTrip,
@@ -74,77 +64,9 @@ export default function TripsListPage() {
   const setEmergencyStop = useSetEmergencyStop();
   const reorderStops = useReorderStops();
 
-  const columns = [
-    {
-      field: 'tripNumber',
-      headerName: 'Trip #',
-      sortable: true,
-      render: (row) => (
-        <Typography variant="body2" sx={{ fontWeight: 700 }}>
-          {row.tripNumber}
-        </Typography>
-      ),
-    },
-    {
-      field: 'route',
-      headerName: 'Route',
-      render: (row) => (
-        <Box>
-          <Typography variant="body2">{row.origin} → {row.destination}</Typography>
-        </Box>
-      ),
-    },
-    { field: 'scheduledDate', headerName: 'Scheduled', sortable: true },
-    {
-      field: 'driver',
-      headerName: 'Driver',
-      render: (row) => (row.driver ? `${row.driver.firstName} ${row.driver.lastName}` : <Chip size="small" label="Unassigned" variant="outlined" />),
-    },
-    {
-      field: 'status',
-      headerName: 'Status',
-      sortable: true,
-      render: (row) => <Chip size="small" label={row.status.replace('_', ' ')} color={TRIP_STATUS_COLORS[row.status]} sx={{ textTransform: 'capitalize' }} />,
-    },
-    {
-      field: 'actions',
-      headerName: '',
-      render: (row) => (
-        <Stack direction="row" spacing={0.5}>
-          <IconButton size="small" onClick={() => setViewingTrip(row)}>
-            <VisibilityIcon fontSize="small" />
-          </IconButton>
-          {row.status === 'completed' && (
-            <IconButton size="small" onClick={() => setInvoiceTrip(row)} title="View Invoice">
-              <ReceiptIcon fontSize="small" color="primary" />
-            </IconButton>
-          )}
-          {hasPermission('trips:update') && !isDriver && (
-            <IconButton size="small" onClick={() => { setEditing(row); setFormOpen(true); }}>
-              <EditIcon fontSize="small" />
-            </IconButton>
-          )}
-          {hasPermission('trips:assign') && !row.driver && row.canBeAssigned !== false && ['pending', 'assigned'].includes(row.status) && (
-            <IconButton size="small" onClick={() => setAssignTarget(row)} title="Assign driver">
-              <PersonAddIcon fontSize="small" />
-            </IconButton>
-          )}
-          {hasPermission('trips:delete') && (
-            <IconButton size="small" onClick={() => setDeleteTarget(row)}>
-              <DeleteIcon fontSize="small" />
-            </IconButton>
-          )}
-        </Stack>
-      ),
-    },
-  ];
-
   const handleSortChange = (field) => {
     if (sortBy === field) setSortOrder((prev) => (prev === 'ASC' ? 'DESC' : 'ASC'));
-    else {
-      setSortBy(field);
-      setSortOrder('ASC');
-    }
+    else { setSortBy(field); setSortOrder('ASC'); }
   };
 
   const handleFormSubmit = async (values) => {
@@ -156,8 +78,7 @@ export default function TripsListPage() {
         await createTrip.mutateAsync(values);
         enqueueSnackbar('Trip created successfully', { variant: 'success' });
       }
-      setFormOpen(false);
-      setEditing(null);
+      setFormOpen(false); setEditing(null);
     } catch (err) {
       enqueueSnackbar(err.response?.data?.message || 'Something went wrong', { variant: 'error' });
     }
@@ -223,10 +144,56 @@ export default function TripsListPage() {
     }
   };
 
+  const adminColumns = [
+    {
+      field: 'tripNumber', headerName: 'Trip #', sortable: true,
+      render: (row) => <span style={{ fontWeight: 700 }}>{row.tripNumber}</span>,
+    },
+    {
+      field: 'route', headerName: 'Route',
+      render: (row) => <span>{row.origin} → {row.destination}</span>,
+    },
+    { field: 'scheduledDate', headerName: 'Scheduled', sortable: true },
+    {
+      field: 'driver', headerName: 'Driver',
+      render: (row) => row.driver
+        ? `${row.driver.firstName} ${row.driver.lastName}`
+        : <span className="badge badge-default">Unassigned</span>,
+    },
+    {
+      field: 'status', headerName: 'Status', sortable: true,
+      render: (row) => <span className={`badge badge-${TRIP_STATUS_COLORS[row.status]}`}>{row.status.replace('_', ' ')}</span>,
+    },
+    {
+      field: 'actions', headerName: '',
+      render: (row) => (
+        <div style={{ display: 'flex', gap: 4 }}>
+          <button type="button" className="btn-icon sm" onClick={() => setViewingTrip(row)} title="View"><EyeIcon /></button>
+          {row.status === 'completed' && (
+            <button type="button" className="btn-icon sm" onClick={() => setInvoiceTrip(row)} title="View Invoice" style={{ color: 'var(--navy)' }}><ReceiptIcon /></button>
+          )}
+          {hasPermission('trips:update') && !isDriver && (
+            <button type="button" className="btn-icon sm" onClick={() => { setEditing(row); setFormOpen(true); }} title="Edit"><EditIcon /></button>
+          )}
+          {hasPermission('trips:assign') && !row.driver && row.canBeAssigned !== false && ['pending', 'assigned'].includes(row.status) && (
+            <button type="button" className="btn-icon sm" onClick={() => setAssignTarget(row)} title="Assign driver"><PersonAddIcon /></button>
+          )}
+          {hasPermission('trips:delete') && (
+            <button type="button" className="btn-icon sm danger" onClick={() => setDeleteTarget(row)} title="Delete"><TrashIcon /></button>
+          )}
+        </div>
+      ),
+    },
+  ];
+
+  const trips = data?.data || [];
+  const totalCount = data?.meta?.total || 0;
+  const totalPages = Math.ceil(totalCount / pageSize);
+
   return (
-    <Box>
+    <div className="page">
       <PageHeader
-        icon={<LocalShippingIcon fontSize="medium" />}
+        icon={<TruckIcon size={22} />}
         title={isDriver ? 'My Trips' : 'Trip Management'}
         description={
           isDriver
@@ -235,192 +202,133 @@ export default function TripsListPage() {
         }
         actions={
           hasPermission('trips:create') && (
-            <Button
-              variant="contained"
-              startIcon={<AddIcon />}
+            <button
+              type="button"
+              className="btn btn-primary"
               onClick={() => {
-                if (isDriver) {
-                  navigate('/trips/new');
-                } else {
-                  setEditing(null);
-                  setFormOpen(true);
-                }
+                if (isDriver) navigate('/trips/new');
+                else { setEditing(null); setFormOpen(true); }
               }}
             >
-              New Trip
-            </Button>
+              <PlusIcon /> New Trip
+            </button>
           )
         }
       />
 
-      {/* Search + filter row — driver gets status chip pills, admin gets dropdown */}
+      {/* Filter row — driver: search + status pill chips; admin: search + status select */}
       {isDriver ? (
-        <Box sx={{ mb: 2.5 }}>
-          <TextField
-            fullWidth
-            placeholder="Search by trip number, origin or destination…"
-            size="medium"
-            value={search}
-            onChange={(e) => { setPage(1); setSearch(e.target.value); }}
-            InputProps={{
-              startAdornment: <InputAdornment position="start"><SearchIcon fontSize="small" /></InputAdornment>,
-              sx: { borderRadius: 3 },
-            }}
-            sx={{ mb: 1.5 }}
-          />
-          <Stack direction="row" spacing={0.75} sx={{ flexWrap: 'nowrap', gap: 0.75, overflowX: 'auto', pb: 0.5 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <div className="search-wrap" style={{ maxWidth: 480 }}>
+            <span className="search-icon"><SearchIcon /></span>
+            <input
+              className="field-input"
+              type="search"
+              placeholder="Search by trip number, origin or destination…"
+              value={search}
+              onChange={(e) => { setPage(1); setSearch(e.target.value); }}
+            />
+          </div>
+          <div className="filter-chips" style={{ display: 'flex', flexWrap: 'nowrap', overflowX: 'auto', gap: 6, paddingBottom: 2 }}>
             {[{ value: '', label: 'All' }, ...STATUS_OPTIONS.map((s) => ({ value: s, label: s.replace('_', ' ') }))].map(({ value: v, label }) => (
-              <Chip
+              <button
                 key={v || 'all'}
-                label={label}
-                clickable
+                type="button"
+                className={`filter-chip${status === v ? ' active' : ''}`}
+                style={{ flexShrink: 0 }}
                 onClick={() => { setPage(1); setStatus(v); }}
-                color={status === v ? 'primary' : 'default'}
-                variant={status === v ? 'filled' : 'outlined'}
-                sx={{ textTransform: 'capitalize', fontWeight: status === v ? 700 : 500, fontSize: '0.8rem', height: 32, px: 0.5, flexShrink: 0 }}
-              />
+              >
+                {label}
+              </button>
             ))}
-          </Stack>
-        </Box>
+          </div>
+        </div>
       ) : (
-        <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} sx={{ mb: 2 }}>
-          <TextField
-            placeholder="Search by trip number, origin or destination"
-            size="small"
-            value={search}
-            onChange={(e) => { setPage(1); setSearch(e.target.value); }}
-            sx={{ width: { xs: '100%', sm: 420 } }}
-            InputProps={{ startAdornment: <InputAdornment position="start"><SearchIcon fontSize="small" /></InputAdornment> }}
-          />
-          <TextField
-            select
-            size="small"
-            label="Status"
-            value={status}
-            onChange={(e) => { setPage(1); setStatus(e.target.value); }}
-            sx={{ width: { xs: '100%', sm: 180 } }}
-          >
-            <MenuItem value="">All</MenuItem>
-            {STATUS_OPTIONS.map((s) => (
-              <MenuItem key={s} value={s} sx={{ textTransform: 'capitalize' }}>
-                {s.replace('_', ' ')}
-              </MenuItem>
-            ))}
-          </TextField>
-        </Stack>
+        <div className="filter-row">
+          <div className="search-wrap" style={{ flex: '1 1 240px', maxWidth: 420 }}>
+            <span className="search-icon"><SearchIcon /></span>
+            <input
+              className="field-input"
+              type="search"
+              placeholder="Search by trip number, origin or destination"
+              value={search}
+              onChange={(e) => { setPage(1); setSearch(e.target.value); }}
+            />
+          </div>
+          <div className="dt-cards-hidden">
+            <select className="field-select" style={{ width: 180, height: 48 }} value={status}
+              onChange={(e) => { setPage(1); setStatus(e.target.value); }}>
+              <option value="">All Statuses</option>
+              {STATUS_OPTIONS.map((s) => (
+                <option key={s} value={s}>{s.replace('_', ' ')}</option>
+              ))}
+            </select>
+          </div>
+        </div>
       )}
 
+      {/* Driver view: card grid */}
       {isDriver ? (
-        <Box>
+        <>
           {isLoading ? (
-            <Stack spacing={2}>
-              {[...Array(3)].map((_, i) => (
-                <Card key={i} elevation={0} sx={{ borderRadius: 2.5, border: '1px solid', borderColor: 'divider', pl: '4px', overflow: 'hidden' }}>
-                  <Box sx={{ p: 2.5 }}>
-                    <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'flex-start', mb: 1.5 }}>
-                      <Box><Skeleton width={48} height={11} sx={{ mb: 0.5 }} /><Skeleton width={130} height={22} /></Box>
-                      <Skeleton width={82} height={24} sx={{ borderRadius: 3 }} />
-                    </Stack>
-                    <Skeleton height={16} sx={{ mb: 1.5 }} />
-                    <Stack direction="row" spacing={2}><Skeleton width={110} height={12} /><Skeleton width={72} height={12} /></Stack>
-                  </Box>
-                  <Divider />
-                  <Box sx={{ p: 1.5, px: 2.5 }}><Skeleton height={34} sx={{ borderRadius: 1.5 }} /></Box>
-                </Card>
-              ))}
-            </Stack>
-          ) : (data?.data || []).length === 0 ? (
-            <Box
-              sx={{
-                textAlign: 'center',
-                py: { xs: 6, sm: 8 },
-                px: 3,
-                borderRadius: 3,
-                border: '1px dashed',
-                borderColor: 'divider',
-                bgcolor: 'action.hover',
-              }}
-            >
-              <Box
-                sx={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  width: 64,
-                  height: 64,
-                  borderRadius: '50%',
-                  bgcolor: 'primary.main',
-                  mb: 2,
-                  opacity: 0.12,
-                }}
-              >
-                <LocalShippingOutlinedIcon sx={{ fontSize: 36, color: 'primary.main', opacity: 10 }} />
-              </Box>
-              <Typography variant="h6" sx={{ fontWeight: 700, mb: 0.75 }}>
+            <div style={{ display: 'flex', justifyContent: 'center', padding: '48px 0' }}>
+              <div className="dt-spinner" role="status" aria-label="Loading" />
+            </div>
+          ) : trips.length === 0 ? (
+            <div className="card" style={{ textAlign: 'center', padding: '48px 24px', border: '1px dashed var(--border)' }}>
+              <div style={{ marginBottom: 12, opacity: 0.2, display: 'flex', justifyContent: 'center' }}>
+                <TruckIcon size={52} />
+              </div>
+              <div style={{ fontWeight: 700, fontSize: '1.05em', marginBottom: 6 }}>
                 {search || status ? 'No trips match your filter' : 'No trips yet'}
-              </Typography>
-              <Typography variant="body2" sx={{ color: 'text.secondary', mb: 2.5, maxWidth: 280, mx: 'auto' }}>
+              </div>
+              <p style={{ color: 'var(--t3)', fontSize: '0.9em', marginBottom: 20, maxWidth: 280, margin: '0 auto 20px' }}>
                 {search || status
                   ? 'Try adjusting your search or clearing the status filter.'
-                  : 'Your assigned trips will appear here. You can also create a new trip to get started.'}
-              </Typography>
-              {!search && !status && hasPermission('trips:create') && (
-                <Button
-                  variant="contained"
-                  startIcon={<AddIcon />}
-                  size="large"
-                  onClick={() => navigate('/trips/new')}
-                  sx={{ borderRadius: 2, px: 3 }}
-                >
-                  Create New Trip
-                </Button>
-              )}
+                  : 'Your assigned trips will appear here.'}
+              </p>
               {(search || status) && (
-                <Button
-                  variant="outlined"
-                  size="small"
-                  onClick={() => { setSearch(''); setStatus(''); setPage(1); }}
-                  sx={{ borderRadius: 2 }}
-                >
+                <button type="button" className="btn btn-secondary"
+                  onClick={() => { setSearch(''); setStatus(''); setPage(1); }}>
                   Clear Filters
-                </Button>
+                </button>
               )}
-            </Box>
+              {!search && !status && hasPermission('trips:create') && (
+                <button type="button" className="btn btn-primary" onClick={() => navigate('/trips/new')}>
+                  <PlusIcon /> Create New Trip
+                </button>
+              )}
+            </div>
           ) : (
-            <Box
-              sx={{
-                display: 'grid',
-                gap: 2,
-                gridTemplateColumns: { xs: '1fr', md: 'repeat(2, minmax(0, 1fr))', xl: 'repeat(3, minmax(0, 1fr))' },
-              }}
-            >
-              {(data?.data || []).map((trip) => (
-                <DriverTripCard
-                  key={trip.id}
-                  trip={trip}
-                  onView={() => setViewingTrip(trip)}
-                  onViewInvoice={(t) => setInvoiceTrip(t)}
-                />
-              ))}
-            </Box>
+            <>
+              <div style={{ display: 'grid', gap: 16, gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))' }}>
+                {trips.map((trip) => (
+                  <DriverTripCard
+                    key={trip.id}
+                    trip={trip}
+                    onView={() => setViewingTrip(trip)}
+                    onViewInvoice={(t) => setInvoiceTrip(t)}
+                  />
+                ))}
+              </div>
+              {totalCount > pageSize && (
+                <div style={{ display: 'flex', justifyContent: 'center', gap: 4, paddingTop: 8 }}>
+                  <button className="dt-pager-btn" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>‹</button>
+                  {Array.from({ length: totalPages }, (_, i) => i + 1).map((n) => (
+                    <button key={n} className={`dt-pager-btn${n === page ? ' active' : ''}`} onClick={() => setPage(n)}>{n}</button>
+                  ))}
+                  <button className="dt-pager-btn" disabled={page >= totalPages} onClick={() => setPage((p) => p + 1)}>›</button>
+                </div>
+              )}
+            </>
           )}
-          {(data?.meta?.total || 0) > pageSize && (
-            <Stack sx={{ alignItems: 'center', mt: 3 }}>
-              <Pagination
-                count={Math.ceil((data?.meta?.total || 0) / pageSize)}
-                page={page}
-                onChange={(_, p) => setPage(p)}
-                color="primary"
-                size="small"
-              />
-            </Stack>
-          )}
-        </Box>
+        </>
       ) : (
+        /* Admin view: DataTable */
         <DataTable
-          columns={columns}
-          rows={data?.data || []}
-          totalCount={data?.meta?.total || 0}
+          columns={adminColumns}
+          rows={trips}
+          totalCount={totalCount}
           page={page}
           pageSize={pageSize}
           sortBy={sortBy}
@@ -482,6 +390,15 @@ export default function TripsListPage() {
         trip={invoiceTrip}
         onClose={() => setInvoiceTrip(null)}
       />
-    </Box>
+    </div>
   );
 }
+
+function PlusIcon()         { return <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>; }
+function SearchIcon()       { return <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>; }
+function EyeIcon()          { return <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>; }
+function EditIcon()         { return <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.12 2.12 0 0 1 3 3L12 15l-4 1 1-4Z"/></svg>; }
+function TrashIcon()        { return <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 6h18M19 6l-1 14H6L5 6M10 11v6M14 11v6M9 6V4h6v2"/></svg>; }
+function PersonAddIcon()    { return <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" y1="8" x2="19" y2="14"/><line x1="22" y1="11" x2="16" y2="11"/></svg>; }
+function ReceiptIcon()      { return <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>; }
+function TruckIcon({ size = 15 }) { return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true"><path d="M3 6h11v10H3z"/><path d="M14 10h4l3 3v3h-7"/><circle cx="7" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/></svg>; }

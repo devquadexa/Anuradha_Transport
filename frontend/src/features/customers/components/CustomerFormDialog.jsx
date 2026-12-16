@@ -391,13 +391,39 @@ export default function CustomerFormDialog({ open, customer = null, submitting =
         </Button>
         <Button
           onClick={handleSubmit(
-            (values) => {
+            async (values) => {
               setFormError('');
+              let lat = addressPos?.lat ?? null;
+              let lng = addressPos?.lng ?? null;
+
+              // Auto-geocode address if the user typed it manually without using the search box
+              if ((lat == null || lng == null) && (values.addressLine1 || values.city)) {
+                const addressStr = [values.addressLine1, values.addressLine2, values.city, values.country]
+                  .filter(Boolean)
+                  .join(', ');
+                try {
+                  const q = encodeURIComponent(addressStr + (addressStr.includes('Sri Lanka') ? '' : ', Sri Lanka'));
+                  const res = await fetch(
+                    `https://nominatim.openstreetmap.org/search?q=${q}&format=json&limit=1&countrycodes=lk`,
+                    { headers: { 'User-Agent': 'AnutadhaTMS/1.0' } }
+                  );
+                  if (res.ok) {
+                    const data = await res.json();
+                    if (data.length > 0) {
+                      lat = parseFloat(data[0].lat);
+                      lng = parseFloat(data[0].lon);
+                    }
+                  }
+                } catch {
+                  // Geocoding is best-effort; proceed without coordinates
+                }
+              }
+
               const payload = {
                 ...values,
                 divisionId: values.divisionId ? Number(values.divisionId) : null,
-                latitude: addressPos?.lat ?? null,
-                longitude: addressPos?.lng ?? null,
+                latitude: lat,
+                longitude: lng,
               };
               onSubmit(payload);
             },

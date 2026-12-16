@@ -1,30 +1,4 @@
 import { useState } from 'react';
-import {
-  Box,
-  Typography,
-  Chip,
-  Stack,
-  IconButton,
-  Button,
-  Dialog,
-  DialogTitle,
-  DialogContent,
-  DialogActions,
-  TextField,
-  Paper,
-  Collapse,
-  Divider,
-} from '@mui/material';
-import VisibilityIcon from '@mui/icons-material/Visibility';
-import CheckCircleIcon from '@mui/icons-material/CheckCircle';
-import CancelIcon from '@mui/icons-material/Cancel';
-import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
-import ExpandLessIcon from '@mui/icons-material/ExpandLess';
-import GpsFixedIcon from '@mui/icons-material/GpsFixed';
-import LocalShippingIcon from '@mui/icons-material/LocalShipping';
-import RouteIcon from '@mui/icons-material/Route';
-import PersonIcon from '@mui/icons-material/Person';
-import EventIcon from '@mui/icons-material/Event';
 import { useSnackbar } from 'notistack';
 import PageHeader from '../../../components/layout-elements/PageHeader';
 import DataTable from '../../../components/data-table/DataTable';
@@ -60,66 +34,6 @@ export default function TripApprovalsPage() {
   const { data, isLoading } = usePendingApprovals(params);
   const approveTrip = useApproveTrip();
 
-  const columns = [
-    {
-      field: 'tripNumber',
-      headerName: 'Trip #',
-      render: (row) => <Typography variant="body2" sx={{ fontWeight: 700 }}>{row.tripNumber}</Typography>,
-    },
-    {
-      field: 'route',
-      headerName: 'Route',
-      render: (row) => (
-        <Box>
-          <Typography variant="body2">{row.origin} → {row.destination}</Typography>
-        </Box>
-      ),
-    },
-    {
-      field: 'driver',
-      headerName: 'Driver',
-      render: (row) => (row.driver ? `${row.driver.firstName} ${row.driver.lastName}` : '—'),
-    },
-    {
-      field: 'completedAt',
-      headerName: 'Completed',
-      render: (row) => row.completedAt ? new Date(row.completedAt).toLocaleDateString() : '—',
-    },
-    {
-      field: 'actions',
-      headerName: '',
-      render: (row) => (
-        <Stack direction="row" spacing={0.5}>
-          <IconButton size="small" onClick={() => setSelectedTrip(row)} title="Review">
-            <VisibilityIcon fontSize="small" />
-          </IconButton>
-          <IconButton size="small" color="success" onClick={() => handleApprove(row.id)} disabled={approveTrip.isPending} title="Approve">
-            <CheckCircleIcon fontSize="small" />
-          </IconButton>
-          <IconButton size="small" color="error" onClick={() => { setRejectTarget(row); setRejectDialogOpen(true); }} title="Reject">
-            <CancelIcon fontSize="small" />
-          </IconButton>
-        </Stack>
-      ),
-    },
-  ];
-
-  const renderActions = columns.find((c) => c.field === 'actions').render;
-
-  const renderMobileCard = (row) => (
-    <MobileCard
-      accent="warning"
-      icon={<LocalShippingIcon />}
-      title={row.tripNumber}
-      lines={[
-        { icon: <RouteIcon />, content: `${row.origin} → ${row.destination}` },
-        row.driver && { icon: <PersonIcon />, content: `${row.driver.firstName} ${row.driver.lastName}` },
-        row.completedAt && { icon: <EventIcon />, content: new Date(row.completedAt).toLocaleDateString() },
-      ]}
-      actions={renderActions(row)}
-    />
-  );
-
   const handleApprove = async (tripId) => {
     try {
       await approveTrip.mutateAsync({ id: tripId, payload: { approved: true } });
@@ -133,24 +47,49 @@ export default function TripApprovalsPage() {
   const handleReject = async () => {
     if (!rejectTarget) return;
     try {
-      await approveTrip.mutateAsync({
-        id: rejectTarget.id,
-        payload: { approved: false, rejectionReason: rejectionReason || null },
-      });
+      await approveTrip.mutateAsync({ id: rejectTarget.id, payload: { approved: false, rejectionReason: rejectionReason || null } });
       enqueueSnackbar('Trip rejected', { variant: 'success' });
-      setRejectDialogOpen(false);
-      setRejectTarget(null);
-      setRejectionReason('');
+      setRejectDialogOpen(false); setRejectTarget(null); setRejectionReason('');
       if (selectedTrip?.id === rejectTarget.id) setSelectedTrip(null);
     } catch (err) {
       enqueueSnackbar(err.response?.data?.message || 'Failed to reject trip', { variant: 'error' });
     }
   };
 
+  const renderRowActions = (row) => (
+    <div style={{ display: 'flex', gap: 4 }}>
+      <button type="button" className="btn-icon sm" onClick={() => setSelectedTrip(row)} title="Review"><EyeIcon /></button>
+      <button type="button" className="btn-icon sm" style={{ color: 'var(--success)' }} onClick={() => handleApprove(row.id)} disabled={approveTrip.isPending} title="Approve"><CheckIcon /></button>
+      <button type="button" className="btn-icon sm danger" onClick={() => { setRejectTarget(row); setRejectDialogOpen(true); }} title="Reject"><XIcon /></button>
+    </div>
+  );
+
+  const columns = [
+    { field: 'tripNumber', headerName: 'Trip #', render: (row) => <span style={{ fontWeight: 700 }}>{row.tripNumber}</span> },
+    { field: 'route', headerName: 'Route', render: (row) => <span>{row.origin} → {row.destination}</span> },
+    { field: 'driver', headerName: 'Driver', render: (row) => row.driver ? `${row.driver.firstName} ${row.driver.lastName}` : '—' },
+    { field: 'completedAt', headerName: 'Completed', render: (row) => row.completedAt ? new Date(row.completedAt).toLocaleDateString() : '—' },
+    { field: 'actions', headerName: '', render: renderRowActions },
+  ];
+
+  const renderMobileCard = (row) => (
+    <MobileCard
+      accent="warning"
+      icon={<TruckIcon />}
+      title={row.tripNumber}
+      lines={[
+        { icon: <RouteIcon />, content: `${row.origin} → ${row.destination}` },
+        row.driver && { icon: <PersonIcon />, content: `${row.driver.firstName} ${row.driver.lastName}` },
+        row.completedAt && { icon: <CalIcon />, content: new Date(row.completedAt).toLocaleDateString() },
+      ]}
+      actions={renderRowActions(row)}
+    />
+  );
+
   return (
-    <Box>
+    <div className="page">
       <PageHeader
-        icon={<GpsFixedIcon fontSize="medium" />}
+        icon={<GpsIcon size={22} />}
         title="Trip Approvals"
         description="Review completed trips and approve or reject them based on mileage verification."
       />
@@ -170,181 +109,131 @@ export default function TripApprovalsPage() {
 
       {/* Trip Detail Review Panel */}
       {selectedTrip && (
-        <Paper sx={{ mt: 3, p: 3, borderRadius: 2 }} elevation={2}>
-          {/* Header */}
-          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} sx={{ justifyContent: 'space-between', alignItems: { xs: 'stretch', sm: 'center' }, mb: 3 }}>
-            <Typography variant="h6" sx={{ fontWeight: 700 }}>
-              Review: {selectedTrip.tripNumber}
-            </Typography>
-            <Stack direction="row" spacing={1}>
-              <Button variant="contained" color="success" size="small" startIcon={<CheckCircleIcon />} onClick={() => handleApprove(selectedTrip.id)} disabled={approveTrip.isPending}>
-                Approve
-              </Button>
-              <Button variant="contained" color="error" size="small" startIcon={<CancelIcon />} onClick={() => { setRejectTarget(selectedTrip); setRejectDialogOpen(true); }}>
-                Reject
-              </Button>
-            </Stack>
-          </Stack>
+        <div className="card" style={{ padding: '20px 24px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12, marginBottom: 20 }}>
+            <span style={{ fontWeight: 700, fontSize: '1.05em', color: 'var(--t1)' }}>Review: {selectedTrip.tripNumber}</span>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <button type="button" className="btn btn-primary" style={{ background: 'var(--success)', borderColor: 'var(--success)' }}
+                onClick={() => handleApprove(selectedTrip.id)} disabled={approveTrip.isPending}>
+                <CheckIcon /> Approve
+              </button>
+              <button type="button" className="btn btn-danger"
+                onClick={() => { setRejectTarget(selectedTrip); setRejectDialogOpen(true); }}>
+                <XIcon /> Reject
+              </button>
+            </div>
+          </div>
 
-          {/* Trip info */}
-          <Stack spacing={0.5} sx={{ mb: 3 }}>
-            <Typography variant="body2"><strong>Route:</strong> {selectedTrip.origin} → {selectedTrip.destination}</Typography>
-            <Typography variant="body2"><strong>Driver:</strong> {selectedTrip.driver ? `${selectedTrip.driver.firstName} ${selectedTrip.driver.lastName}` : '—'}</Typography>
-            <Typography variant="body2"><strong>Completed:</strong> {selectedTrip.completedAt ? new Date(selectedTrip.completedAt).toLocaleString() : '—'}</Typography>
-          </Stack>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginBottom: 16 }}>
+            <div style={{ fontSize: '0.9em' }}><strong>Route:</strong> {selectedTrip.origin} → {selectedTrip.destination}</div>
+            <div style={{ fontSize: '0.9em' }}><strong>Driver:</strong> {selectedTrip.driver ? `${selectedTrip.driver.firstName} ${selectedTrip.driver.lastName}` : '—'}</div>
+            <div style={{ fontSize: '0.9em' }}><strong>Completed:</strong> {selectedTrip.completedAt ? new Date(selectedTrip.completedAt).toLocaleString() : '—'}</div>
+          </div>
 
-          <Divider sx={{ mb: 2 }} />
+          <div style={{ height: 1, background: 'var(--border)', marginBottom: 16 }} />
+          <div style={{ fontSize: '0.75em', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.5px', color: 'var(--t3)', marginBottom: 12 }}>Stop Mileage Comparison</div>
 
-          <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 2, textTransform: 'uppercase', fontSize: '0.75rem', letterSpacing: 0.5 }}>
-            Stop Mileage Comparison
-          </Typography>
-
-          <Stack spacing={1.5}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             {(selectedTrip.stops || []).map((stop) => {
               const isExpanded = expandedStop === stop.id;
               const diffColor = getMileageDiffColor(stop.driverMileage, stop.gpsMileage);
-
+              const diffBg = { success: 'var(--success-bg)', warning: 'var(--warning-bg)', error: 'var(--error-bg)', default: '#F1F5F9' }[diffColor] || '#F1F5F9';
+              const diffText = { success: 'var(--success-text)', warning: 'var(--warning-text)', error: 'var(--error-text)', default: 'var(--t2)' }[diffColor] || 'var(--t2)';
               return (
-                <Paper
-                  key={stop.id}
-                  elevation={0}
-                  sx={{ p: 2, border: '1px solid', borderColor: 'divider', borderRadius: 2, cursor: 'pointer' }}
-                  onClick={() => setExpandedStop(isExpanded ? null : stop.id)}
-                >
-                  {/* Stop header */}
-                  <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center' }}>
-                    <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
-                      <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                        {stop.sequenceNo}. {stop.locationName}
-                      </Typography>
-                      <Chip size="small" label={stop.status} color={stop.status === 'delivered' ? 'success' : 'default'} sx={{ height: 20, fontSize: 10, textTransform: 'capitalize' }} />
-                    </Stack>
-                    <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+                <div key={stop.id} style={{ border: '1px solid var(--border)', borderRadius: 10, padding: '12px 16px', cursor: 'pointer' }}
+                  onClick={() => setExpandedStop(isExpanded ? null : stop.id)}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <span style={{ fontWeight: 600, fontSize: '0.9em' }}>{stop.sequenceNo}. {stop.locationName}</span>
+                      <span className={`badge badge-${stop.status === 'delivered' ? 'success' : 'default'}`}>{stop.status}</span>
+                    </div>
+                    <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
                       {stop.driverMileage != null && stop.gpsMileage != null && (
-                        <Chip size="small" label={getMileageDiffLabel(stop.driverMileage, stop.gpsMileage)} color={diffColor} sx={{ height: 24, fontSize: 11, fontWeight: 700 }} />
+                        <span className={`badge badge-${diffColor}`}>{getMileageDiffLabel(stop.driverMileage, stop.gpsMileage)}</span>
                       )}
-                      {isExpanded ? <ExpandLessIcon fontSize="small" /> : <ExpandMoreIcon fontSize="small" />}
-                    </Stack>
-                  </Stack>
+                      {isExpanded ? <ChevUpIcon /> : <ChevDownIcon />}
+                    </div>
+                  </div>
 
-                  {/* Expanded details */}
-                  <Collapse in={isExpanded}>
-                    <Box sx={{ mt: 2, pt: 2, borderTop: '1px solid', borderColor: 'divider' }}>
-                      {/* Mileage comparison - card style */}
-                      <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} sx={{ mb: 2 }}>
-                        <Paper
-                          elevation={0}
-                          sx={{
-                            flex: 1,
-                            p: 1.5,
-                            borderRadius: 1.5,
-                            textAlign: 'center',
-                            border: '1px solid',
-                            borderColor: 'divider',
-                            bgcolor: (t) => (t.palette.mode === 'dark' ? 'rgba(148,163,184,0.10)' : 'grey.50'),
-                          }}
-                        >
-                          <Typography variant="caption" sx={{ color: 'text.secondary' }}>Driver Mileage</Typography>
-                          <Typography variant="h6" sx={{ fontWeight: 700, mt: 0.5 }}>
-                            {stop.driverMileage != null ? `${stop.driverMileage} km` : '—'}
-                          </Typography>
-                        </Paper>
-                        <Paper
-                          elevation={0}
-                          sx={{
-                            flex: 1,
-                            p: 1.5,
-                            borderRadius: 1.5,
-                            textAlign: 'center',
-                            border: '1px solid',
-                            borderColor: 'divider',
-                            bgcolor: (t) => (t.palette.mode === 'dark' ? 'rgba(34,197,94,0.14)' : 'success.50'),
-                          }}
-                        >
-                          <Stack direction="row" spacing={0.5} sx={{ justifyContent: 'center', alignItems: 'center' }}>
-                            <GpsFixedIcon sx={{ fontSize: 14 }} color="success" />
-                            <Typography variant="caption" sx={{ color: 'text.secondary' }}>GPS Mileage</Typography>
-                          </Stack>
-                          <Typography variant="h6" sx={{ fontWeight: 700, mt: 0.5 }}>
-                            {stop.gpsMileage != null ? `${stop.gpsMileage} km` : '—'}
-                          </Typography>
-                        </Paper>
-                        <Paper
-                          elevation={0}
-                          sx={{
-                            flex: 1,
-                            p: 1.5,
-                            borderRadius: 1.5,
-                            textAlign: 'center',
-                            border: '1px solid',
-                            borderColor: 'divider',
-                            bgcolor: (t) => {
-                              const dark = t.palette.mode === 'dark';
-                              if (diffColor === 'error') return dark ? 'rgba(220,38,38,0.16)' : 'error.50';
-                              if (diffColor === 'warning') return dark ? 'rgba(245,158,11,0.16)' : 'warning.50';
-                              return dark ? 'rgba(34,197,94,0.14)' : 'success.50';
-                            },
-                          }}
-                        >
-                          <Typography variant="caption" sx={{ color: 'text.secondary' }}>Difference</Typography>
-                          <Typography variant="h6" sx={{ fontWeight: 700, color: `${diffColor}.main`, mt: 0.5 }}>
-                            {getMileageDiffLabel(stop.driverMileage, stop.gpsMileage)}
-                          </Typography>
-                        </Paper>
-                      </Stack>
-
-                      {/* Additional details */}
-                      <Stack spacing={1.5}>
-                        {stop.gpsLocationName && (
-                          <Box>
-                            <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', mb: 0.25 }}>GPS Location</Typography>
-                            <Typography variant="body2" sx={{ fontWeight: 500 }}>{stop.gpsLocationName}</Typography>
-                          </Box>
-                        )}
-                        {stop.invoices?.length > 0 && (
-                          <Box>
-                            <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', mb: 0.5 }}>Invoices</Typography>
-                            <Stack direction="row" spacing={0.5} sx={{ flexWrap: 'wrap' }}>
-                              {stop.invoices.map((inv, i) => (
-                                <Chip key={i} label={inv} size="small" variant="outlined" sx={{ height: 24, fontSize: 11 }} />
-                              ))}
-                            </Stack>
-                          </Box>
-                        )}
-                      </Stack>
-                    </Box>
-                  </Collapse>
-                </Paper>
+                  {isExpanded && (
+                    <div style={{ marginTop: 14, paddingTop: 14, borderTop: '1px solid var(--border)' }}>
+                      <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 14 }}>
+                        {[
+                          { label: 'Driver Mileage', value: stop.driverMileage != null ? `${stop.driverMileage} km` : '—', bg: '#F8FAFC', color: 'var(--t1)' },
+                          { label: 'GPS Mileage', value: stop.gpsMileage != null ? `${stop.gpsMileage} km` : '—', bg: 'var(--success-bg)', color: 'var(--success-text)' },
+                          { label: 'Difference', value: getMileageDiffLabel(stop.driverMileage, stop.gpsMileage), bg: diffBg, color: diffText },
+                        ].map(({ label, value, bg, color }) => (
+                          <div key={label} style={{ flex: 1, minWidth: 80, background: bg, border: '1px solid var(--border)', borderRadius: 8, padding: '10px', textAlign: 'center' }}>
+                            <div style={{ fontSize: '0.75em', color: 'var(--t3)', marginBottom: 4 }}>{label}</div>
+                            <div style={{ fontSize: '1.1em', fontWeight: 700, color }}>{value}</div>
+                          </div>
+                        ))}
+                      </div>
+                      {stop.gpsLocationName && (
+                        <div style={{ marginBottom: 10 }}>
+                          <div style={{ fontSize: '0.78em', color: 'var(--t3)', marginBottom: 2 }}>GPS Location</div>
+                          <div style={{ fontWeight: 500, fontSize: '0.9em' }}>{stop.gpsLocationName}</div>
+                        </div>
+                      )}
+                      {stop.invoices?.length > 0 && (
+                        <div>
+                          <div style={{ fontSize: '0.78em', color: 'var(--t3)', marginBottom: 6 }}>Invoices</div>
+                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                            {stop.invoices.map((inv, i) => (
+                              <span key={i} className="badge badge-default">{inv}</span>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
               );
             })}
-          </Stack>
-        </Paper>
+          </div>
+        </div>
       )}
 
       {/* Rejection Reason Dialog */}
-      <Dialog open={rejectDialogOpen} onClose={() => setRejectDialogOpen(false)} maxWidth="sm" fullWidth>
-        <DialogTitle>Reject Trip</DialogTitle>
-        <DialogContent>
-          <Typography variant="body2" sx={{ mb: 2 }}>
-            Provide a reason for rejecting trip <strong>{rejectTarget?.tripNumber}</strong>.
-          </Typography>
-          <TextField
-            label="Rejection Reason"
-            multiline
-            rows={3}
-            fullWidth
-            value={rejectionReason}
-            onChange={(e) => setRejectionReason(e.target.value)}
-            placeholder="e.g. Mileage discrepancy exceeds acceptable threshold"
-          />
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => { setRejectDialogOpen(false); setRejectionReason(''); }}>Cancel</Button>
-          <Button variant="contained" color="error" onClick={handleReject} disabled={approveTrip.isPending}>
-            {approveTrip.isPending ? 'Rejecting...' : 'Reject Trip'}
-          </Button>
-        </DialogActions>
-      </Dialog>
-    </Box>
+      {rejectDialogOpen && (
+        <div className="modal-backdrop" onClick={(e) => { if (e.target === e.currentTarget) { setRejectDialogOpen(false); setRejectionReason(''); } }}>
+          <div className="modal-box">
+            <div className="modal-head">
+              <span className="modal-title">Reject Trip</span>
+              <button type="button" className="modal-close" onClick={() => { setRejectDialogOpen(false); setRejectionReason(''); }}>✕</button>
+            </div>
+            <div className="modal-divider" />
+            <div className="modal-body">
+              <p style={{ marginBottom: 12, color: 'var(--t2)' }}>Provide a reason for rejecting trip <strong>{rejectTarget?.tripNumber}</strong>.</p>
+              <textarea
+                className="field-textarea"
+                rows={3}
+                value={rejectionReason}
+                onChange={(e) => setRejectionReason(e.target.value)}
+                placeholder="e.g. Mileage discrepancy exceeds acceptable threshold"
+              />
+            </div>
+            <div className="modal-divider" />
+            <div className="modal-foot">
+              <button type="button" className="btn btn-secondary" onClick={() => { setRejectDialogOpen(false); setRejectionReason(''); }}>Cancel</button>
+              <button type="button" className="btn btn-danger" onClick={handleReject} disabled={approveTrip.isPending}>
+                {approveTrip.isPending ? 'Rejecting…' : 'Reject Trip'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
   );
 }
+
+function EyeIcon()        { return <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>; }
+function CheckIcon()      { return <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>; }
+function XIcon()          { return <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>; }
+function TruckIcon()      { return <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true"><path d="M3 6h11v10H3z"/><path d="M14 10h4l3 3v3h-7"/><circle cx="7" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/></svg>; }
+function RouteIcon()      { return <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/></svg>; }
+function PersonIcon()     { return <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>; }
+function CalIcon()        { return <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>; }
+function GpsIcon({ size=16 }) { return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 1v3M12 20v3M1 12h3M20 12h3"/></svg>; }
+function ChevDownIcon()   { return <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>; }
+function ChevUpIcon()     { return <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true"><path d="M18 15l-6-6-6 6"/></svg>; }

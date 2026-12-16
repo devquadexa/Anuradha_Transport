@@ -1,12 +1,18 @@
-import { useState, useRef, useCallback } from 'react';
+import { useState, useCallback } from 'react';
 import { Box, Typography, Chip, IconButton, Collapse, Paper, Stack, Button, TextField, InputAdornment } from '@mui/material';
 import GpsFixedIcon from '@mui/icons-material/GpsFixed';
 import DeleteIcon from '@mui/icons-material/Delete';
 import SearchIcon from '@mui/icons-material/Search';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import ExpandLessIcon from '@mui/icons-material/ExpandLess';
-import { GoogleMap, Marker, useJsApiLoader } from '@react-google-maps/api';
-import { GOOGLE_MAPS_API_KEY, GOOGLE_MAPS_LIBRARIES, SRI_LANKA_CENTER, SRI_LANKA_BOUNDS } from '../../config/googleMaps';
+import { MapContainer, TileLayer, Marker, useMapEvents } from 'react-leaflet';
+import L from 'leaflet';
+import { SRI_LANKA_CENTER, OSM_TILE_URL, OSM_ATTRIBUTION, NOMINATIM_BASE, NOMINATIM_HEADERS } from '../../config/googleMaps';
+
+const pinIcon = L.divIcon({
+  html: `<svg width="22" height="30" viewBox="0 0 22 30" xmlns="http://www.w3.org/2000/svg"><path d="M11 0C4.9 0 0 4.9 0 11c0 8.3 11 19 11 19s11-10.7 11-19C22 4.9 17.1 0 11 0z" fill="#16A34A"/><circle cx="11" cy="11" r="4.5" fill="white"/></svg>`,
+  className: '', iconSize: [22, 30], iconAnchor: [11, 30], popupAnchor: [0, -30],
+});
 
 const PRESETS = [
   { label: 'Katunayake', lat: 7.1676, lng: 79.8842 },
@@ -19,54 +25,34 @@ const PRESETS = [
   { label: 'Matara', lat: 5.9485, lng: 80.5353 },
 ];
 
-const mapOptions = {
-  restriction: { latLngBounds: SRI_LANKA_BOUNDS, strictBounds: true },
-  minZoom: 7,
-  disableDefaultUI: true,
-  zoomControl: true,
-};
+function MapClickSetter({ onSetPosition }) {
+  useMapEvents({ click: (e) => onSetPosition(e.latlng) });
+  return null;
+}
 
 export default function GpsOverridePanel() {
-  const { isLoaded } = useJsApiLoader({
-    googleMapsApiKey: GOOGLE_MAPS_API_KEY,
-    libraries: GOOGLE_MAPS_LIBRARIES,
-  });
-
   const [expanded, setExpanded] = useState(false);
   const [position, setPosition] = useState(window.__GPS_OVERRIDE || null);
   const [searchText, setSearchText] = useState('');
-  const mapRef = useRef(null);
 
-  const handleSetPosition = useCallback((e) => {
-    const pos = { latitude: e.latLng.lat(), longitude: e.latLng.lng() };
+  const applyPosition = useCallback((lat, lng) => {
+    const pos = { latitude: lat, longitude: lng };
     setPosition(pos);
     window.__GPS_OVERRIDE = pos;
   }, []);
 
-  const handlePreset = (preset) => {
-    const pos = { latitude: preset.lat, longitude: preset.lng };
-    setPosition(pos);
-    window.__GPS_OVERRIDE = pos;
-    if (mapRef.current) {
-      mapRef.current.panTo({ lat: preset.lat, lng: preset.lng });
-      mapRef.current.setZoom(13);
-    }
-  };
+  const handleMapClick = useCallback(({ lat, lng }) => applyPosition(lat, lng), [applyPosition]);
+
+  const handlePreset = (preset) => applyPosition(preset.lat, preset.lng);
 
   const handleSearch = async () => {
-    if (!searchText.trim() || !window.google) return;
-    const geocoder = new window.google.maps.Geocoder();
+    if (!searchText.trim()) return;
     try {
-      const result = await geocoder.geocode({ address: searchText + ', Sri Lanka' });
-      if (result.results?.length > 0) {
-        const loc = result.results[0].geometry.location;
-        const pos = { latitude: loc.lat(), longitude: loc.lng() };
-        setPosition(pos);
-        window.__GPS_OVERRIDE = pos;
-        if (mapRef.current) {
-          mapRef.current.panTo(loc);
-          mapRef.current.setZoom(13);
-        }
+      const q = encodeURIComponent(searchText + ', Sri Lanka');
+      const res = await fetch(`${NOMINATIM_BASE}/search?q=${q}&format=json&limit=1&countrycodes=lk`, { headers: NOMINATIM_HEADERS });
+      if (res.ok) {
+        const data = await res.json();
+        if (data.length > 0) applyPosition(parseFloat(data[0].lat), parseFloat(data[0].lon));
       }
     } catch { /* silent */ }
   };
@@ -76,27 +62,22 @@ export default function GpsOverridePanel() {
     window.__GPS_OVERRIDE = null;
   };
 
+  const mapCenter = position
+    ? [position.latitude, position.longitude]
+    : [SRI_LANKA_CENTER.lat, SRI_LANKA_CENTER.lng];
+
   return (
     <Paper
       elevation={6}
       sx={{
-        position: 'fixed',
-        bottom: 16,
-        right: 16,
-        zIndex: 9999,
-        borderRadius: 2,
-        overflow: 'hidden',
-        width: expanded ? 320 : 'auto',
-        maxWidth: 'calc(100vw - 32px)',
-        opacity: expanded ? 1 : 0.85,
-        border: '2px solid',
-        borderColor: position ? 'success.main' : 'warning.main',
+        position: 'fixed', bottom: 16, right: 16, zIndex: 9999,
+        borderRadius: 2, overflow: 'hidden', width: expanded ? 320 : 'auto',
+        maxWidth: 'calc(100vw - 32px)', opacity: expanded ? 1 : 0.85,
+        border: '2px solid', borderColor: position ? 'success.main' : 'warning.main',
       }}
     >
-      {/* Header */}
       <Stack
-        direction="row"
-        spacing={1}
+        direction="row" spacing={1}
         sx={{ alignItems: 'center', px: 1.5, py: 1, bgcolor: position ? 'success.main' : 'warning.main', color: 'white', cursor: 'pointer' }}
         onClick={() => setExpanded(!expanded)}
       >
@@ -107,10 +88,8 @@ export default function GpsOverridePanel() {
         {expanded ? <ExpandLessIcon fontSize="small" /> : <ExpandMoreIcon fontSize="small" />}
       </Stack>
 
-      {/* Expanded content */}
       <Collapse in={expanded}>
         <Box sx={{ p: 1.5 }}>
-          {/* Search */}
           <TextField
             placeholder="Search location (e.g., Dambulla)"
             size="small"
@@ -130,7 +109,6 @@ export default function GpsOverridePanel() {
             }}
           />
 
-          {/* Presets */}
           <Stack direction="row" sx={{ flexWrap: 'wrap', gap: 0.5, mb: 1 }}>
             {PRESETS.map((p) => (
               <Chip
@@ -145,36 +123,24 @@ export default function GpsOverridePanel() {
             ))}
           </Stack>
 
-          {/* Mini map */}
           <Box sx={{ height: 180, borderRadius: 1, overflow: 'hidden', border: '1px solid', borderColor: 'divider' }}>
-            {isLoaded ? (
-              <GoogleMap
-                mapContainerStyle={{ width: '100%', height: '100%' }}
-                center={position ? { lat: position.latitude, lng: position.longitude } : SRI_LANKA_CENTER}
-                zoom={position ? 12 : 8}
-                options={mapOptions}
-                onClick={handleSetPosition}
-                onLoad={(map) => { mapRef.current = map; }}
-              >
-                {position && <Marker position={{ lat: position.latitude, lng: position.longitude }} />}
-              </GoogleMap>
-            ) : (
-              <Box sx={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <Typography variant="caption">Loading...</Typography>
-              </Box>
-            )}
+            <MapContainer
+              center={mapCenter}
+              zoom={position ? 12 : 8}
+              style={{ width: '100%', height: '100%' }}
+              zoomControl={false}
+              key={expanded ? 'open' : 'closed'}
+            >
+              <TileLayer url={OSM_TILE_URL} attribution={OSM_ATTRIBUTION} />
+              <MapClickSetter onSetPosition={handleMapClick} />
+              {position && <Marker position={[position.latitude, position.longitude]} icon={pinIcon} />}
+            </MapContainer>
           </Box>
 
-          {/* Clear */}
           {position && (
             <Button
-              size="small"
-              color="error"
-              startIcon={<DeleteIcon />}
-              onClick={handleClear}
-              sx={{ mt: 1 }}
-              fullWidth
-              variant="outlined"
+              size="small" color="error" startIcon={<DeleteIcon />}
+              onClick={handleClear} sx={{ mt: 1 }} fullWidth variant="outlined"
             >
               Clear (use real GPS)
             </Button>
