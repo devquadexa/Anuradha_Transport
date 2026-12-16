@@ -1,6 +1,10 @@
 const ApiResponse = require('../../application/common/ApiResponse');
 const { toTripResponseDto } = require('../../application/dtos/TripDto');
 const { parsePagination, buildMeta } = require('../../application/common/Pagination');
+const { hasAnyPermission } = require('../../infrastructure/auth/rbac');
+
+// Trip costs are for fleet managers; drivers never receive them.
+const costOpts = (req) => ({ includeCost: hasAnyPermission(req.user, ['vehicles:read']) });
 
 class TripController {
   constructor({
@@ -35,7 +39,7 @@ class TripController {
     const trip = await this.createTripUseCase.execute({ ...req.body, createdBy: req.user.id }, req.user);
     return ApiResponse.success(res, {
       message: 'Trip created successfully',
-      data: toTripResponseDto(trip),
+      data: toTripResponseDto(trip, costOpts(req)),
       statusCode: 201,
     });
   };
@@ -44,7 +48,7 @@ class TripController {
     const trip = await this.getTripUseCase.execute(req.params.id, req.user);
     return ApiResponse.success(res, {
       message: 'Trip retrieved successfully',
-      data: toTripResponseDto(trip),
+      data: toTripResponseDto(trip, costOpts(req)),
     });
   };
 
@@ -63,7 +67,7 @@ class TripController {
 
     return ApiResponse.success(res, {
       message: 'Trips retrieved successfully',
-      data: rows.map(toTripResponseDto),
+      data: rows.map((t) => toTripResponseDto(t, costOpts(req))),
       meta: buildMeta({ page: pagination.page, pageSize: pagination.pageSize, total }),
     });
   };
@@ -72,7 +76,7 @@ class TripController {
     const trip = await this.updateTripUseCase.execute(req.params.id, req.body, req.user.id);
     return ApiResponse.success(res, {
       message: 'Trip updated successfully',
-      data: toTripResponseDto(trip),
+      data: toTripResponseDto(trip, costOpts(req)),
     });
   };
 
@@ -80,7 +84,7 @@ class TripController {
     const trip = await this.assignTripUseCase.execute(req.params.id, req.body.driverId, req.user.id);
     return ApiResponse.success(res, {
       message: 'Trip assigned successfully',
-      data: toTripResponseDto(trip),
+      data: toTripResponseDto(trip, costOpts(req)),
     });
   };
 
@@ -94,7 +98,7 @@ class TripController {
     );
     return ApiResponse.success(res, {
       message: 'Trip status updated successfully',
-      data: toTripResponseDto(trip),
+      data: toTripResponseDto(trip, costOpts(req)),
     });
   };
 
@@ -107,7 +111,7 @@ class TripController {
     );
     return ApiResponse.success(res, {
       message: 'Stop details updated successfully',
-      data: toTripResponseDto(trip),
+      data: toTripResponseDto(trip, costOpts(req)),
     });
   };
 
@@ -115,7 +119,7 @@ class TripController {
     const trip = await this.approveTripUseCase.execute(req.params.id, req.body, req.user);
     return ApiResponse.success(res, {
       message: req.body.approved ? 'Trip approved successfully' : 'Trip rejected',
-      data: toTripResponseDto(trip),
+      data: toTripResponseDto(trip, costOpts(req)),
     });
   };
 
@@ -127,7 +131,7 @@ class TripController {
     );
     return ApiResponse.success(res, {
       message: req.body.active ? 'Emergency stop activated' : 'Emergency stop cleared',
-      data: toTripResponseDto(trip),
+      data: toTripResponseDto(trip, costOpts(req)),
     });
   };
 
@@ -139,7 +143,7 @@ class TripController {
     );
     return ApiResponse.success(res, {
       message: 'Stops reordered successfully',
-      data: toTripResponseDto(trip),
+      data: toTripResponseDto(trip, costOpts(req)),
     });
   };
 
@@ -149,7 +153,7 @@ class TripController {
 
     return ApiResponse.success(res, {
       message: 'Pending approvals retrieved successfully',
-      data: rows.map(toTripResponseDto),
+      data: rows.map((t) => toTripResponseDto(t, costOpts(req))),
       meta: buildMeta({ page: pagination.page, pageSize: pagination.pageSize, total }),
     });
   };

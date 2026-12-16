@@ -15,6 +15,9 @@ const customerRepository = require('../infrastructure/database/repositories/Cust
 const driverRepository = require('../infrastructure/database/repositories/DriverRepository');
 const tripRepository = require('../infrastructure/database/repositories/TripRepository');
 const locationRepository = require('../infrastructure/database/repositories/LocationRepository');
+const vehicleRepository = require('../infrastructure/database/repositories/VehicleRepository');
+const vehicleSizeRepository = require('../infrastructure/database/repositories/VehicleSizeRepository');
+const systemSettingsRepository = require('../infrastructure/database/repositories/SystemSettingsRepository');
 const hasher = require('../infrastructure/auth/BcryptHasher');
 const tokenService = require('../infrastructure/auth/JwtTokenService');
 const logger = require('../infrastructure/logging/WinstonLogger');
@@ -71,6 +74,9 @@ const CustomerController = require('../presentation/controllers/customer.control
 const DriverController = require('../presentation/controllers/driver.controller');
 const TripController = require('../presentation/controllers/trip.controller');
 const LocationController = require('../presentation/controllers/location.controller');
+const VehicleController = require('../presentation/controllers/vehicle.controller');
+const VehicleSizeController = require('../presentation/controllers/vehicleSize.controller');
+const SettingsController = require('../presentation/controllers/settings.controller');
 const TrackingController = require('../presentation/controllers/tracking.controller');
 
 // --- Wire use cases ---
@@ -98,12 +104,12 @@ const listActiveDriversUseCase = new ListActiveDriversUseCase(driverRepository);
 const updateDriverUseCase = new UpdateDriverUseCase(driverRepository, logger);
 const deleteDriverUseCase = new DeleteDriverUseCase(driverRepository, logger);
 
-const createTripUseCase = new CreateTripUseCase(tripRepository, customerRepository, driverRepository, locationRepository, logger);
+const createTripUseCase = new CreateTripUseCase(tripRepository, customerRepository, driverRepository, locationRepository, logger, vehicleRepository);
 const getTripUseCase = new GetTripUseCase(tripRepository, driverRepository);
 const listTripsUseCase = new ListTripsUseCase(tripRepository, driverRepository);
-const updateTripUseCase = new UpdateTripUseCase(tripRepository, logger, locationRepository);
+const updateTripUseCase = new UpdateTripUseCase(tripRepository, logger, locationRepository, vehicleRepository);
 const assignTripUseCase = new AssignTripUseCase(tripRepository, driverRepository, logger);
-const updateTripStatusUseCase = new UpdateTripStatusUseCase(tripRepository, driverRepository, logger);
+const updateTripStatusUseCase = new UpdateTripStatusUseCase(tripRepository, driverRepository, logger, systemSettingsRepository);
 const updateTripDriverDetailsUseCase = new UpdateTripDriverDetailsUseCase(tripRepository, driverRepository, logger);
 const deleteTripUseCase = new DeleteTripUseCase(tripRepository, logger);
 const approveTripUseCase = new ApproveTripUseCase(tripRepository, logger);
@@ -154,6 +160,9 @@ const tripController = new TripController({
 });
 
 const locationController = new LocationController({ locationRepository });
+const vehicleController = new VehicleController({ vehicleRepository, vehicleSizeRepository });
+const vehicleSizeController = new VehicleSizeController({ vehicleSizeRepository });
+const settingsController = new SettingsController({ systemSettingsRepository });
 const trackingController = new TrackingController();
 
 module.exports = {
@@ -164,6 +173,9 @@ module.exports = {
   driverController,
   tripController,
   locationController,
+  vehicleController,
+  vehicleSizeController,
+  settingsController,
   trackingController,
   logger,
 };

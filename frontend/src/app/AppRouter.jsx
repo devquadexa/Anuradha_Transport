@@ -10,6 +10,8 @@ import TripsListPage from '../features/trips/pages/TripsListPage';
 import DriverTripCreatePage from '../features/trips/pages/DriverTripCreatePage';
 import BusinessTripsPage from '../features/trips/pages/BusinessTripsPage';
 import LocationsListPage from '../features/locations/pages/LocationsListPage';
+import VehiclesListPage from '../features/vehicles/pages/VehiclesListPage';
+import SettingsPage from '../features/settings/pages/SettingsPage';
 import LiveTrackingPage from '../features/tracking/pages/LiveTrackingPage';
 import DriverTrackingPage from '../features/tracking/pages/DriverTrackingPage';
 import DriverStatusPage from '../features/drivers/pages/DriverStatusPage';
@@ -50,6 +52,14 @@ export default function AppRouter() {
 
           <Route element={<ProtectedRoute permissions={['customers:read']} />}>
             <Route path="/customers" element={<CustomersListPage />} />
+          </Route>
+
+          <Route element={<ProtectedRoute permissions={['vehicles:read']} />}>
+            <Route path="/vehicles" element={<VehiclesListPage />} />
+          </Route>
+
+          <Route element={<ProtectedRoute permissions={['vehicles:read']} />}>
+            <Route path="/settings" element={<SettingsPage />} />
           </Route>
 
           <Route element={<ProtectedRoute permissions={['users:read']} />}>

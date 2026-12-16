@@ -12,6 +12,7 @@ const tripStopSchema = Joi.object({
 const createTripSchema = Joi.object({
   customerId: Joi.number().integer().positive().required(),
   driverId: Joi.number().integer().positive().allow(null),
+  vehicleId: Joi.number().integer().positive().allow(null),
   origin: Joi.string().trim().min(1).max(255).required(),
   destination: Joi.string().trim().min(1).max(255).required(),
   endPoint: Joi.string().trim().max(255).allow(null, ''),
@@ -27,6 +28,7 @@ const createTripSchema = Joi.object({
 
 const updateTripSchema = Joi.object({
   customerId: Joi.number().integer().positive(),
+  vehicleId: Joi.number().integer().positive().allow(null),
   origin: Joi.string().trim().min(1).max(255),
   destination: Joi.string().trim().min(1).max(255),
   endPoint: Joi.string().trim().max(255).allow(null, ''),

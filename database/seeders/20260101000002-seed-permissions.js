@@ -1,16 +1,21 @@
 'use strict';
 
 // module:action permissions for the modules currently in scope.
-// Additional modules (vehicles, warehouses, routes, deliveries, notifications)
+// Additional modules (warehouses, routes, deliveries, notifications)
 // will get their own permissions added in a later seeder once those modules are built.
-const crudModules = ['users', 'roles', 'drivers', 'customers', 'trips'];
+const crudModules = ['users', 'roles', 'drivers', 'customers', 'trips', 'vehicles'];
 const actions = ['create', 'read', 'update', 'delete'];
 
 // Dashboard and audit logs are read-only views, not full CRUD resources.
 const readOnlyModules = ['dashboard', 'audit-logs'];
 
 module.exports = {
-  async up(queryInterface) {
+  async up(queryInterface, Sequelize) {
+    const existing = await queryInterface.sequelize.query('SELECT name FROM permissions', {
+      type: Sequelize.QueryTypes.SELECT,
+    });
+    const existingNames = new Set(existing.map((p) => p.name));
+
     const now = new Date();
     const rows = [];
 
@@ -46,7 +51,10 @@ module.exports = {
       updated_at: now,
     });
 
-    await queryInterface.bulkInsert('permissions', rows);
+    const missingRows = rows.filter((row) => !existingNames.has(row.name));
+    if (missingRows.length === 0) return;
+
+    await queryInterface.bulkInsert('permissions', missingRows);
   },
 
   async down(queryInterface) {

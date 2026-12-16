@@ -24,7 +24,7 @@ function toTripStopResponseDto(stop) {
   };
 }
 
-function toTripResponseDto(trip) {
+function toTripResponseDto(trip, { includeCost = false } = {}) {
   if (!trip) return null;
   return {
     id: trip.id,
@@ -33,6 +33,19 @@ function toTripResponseDto(trip) {
     customer: trip.customer,
     driverId: trip.driverId,
     driver: trip.driver,
+    vehicleId: trip.vehicleId,
+    vehicle: trip.vehicle,
+    ...(includeCost && {
+      costPerKm: trip.costPerKm,
+      estimatedDistanceKm: trip.estimatedDistanceKm,
+      estimatedCost: trip.estimatedCost,
+      actualDistanceKm: trip.actualDistanceKm,
+      actualCost: trip.actualCost,
+      odometerDistanceKm: trip.odometerDistanceKm,
+      odometerCost: trip.odometerCost,
+      totalCost: trip.totalCost,
+      costBasis: trip.costBasis,
+    }),
     origin: trip.origin,
     destination: trip.destination,
     endPoint: trip.endPoint,

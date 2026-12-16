@@ -8,6 +8,7 @@ const {
   TripStopInvoice: TripStopInvoiceModel,
   Customer: CustomerModel,
   Driver: DriverModel,
+  Vehicle: VehicleModel,
   sequelize,
 } = require('../sequelize/models');
 
@@ -42,6 +43,9 @@ function stopToDomain(instance) {
   });
 }
 
+// DECIMAL columns come back from MySQL as strings; keep null as null.
+const dec = (v) => (v == null ? null : parseFloat(v));
+
 function toDomain(instance) {
   if (!instance) return null;
   const plain = instance.get({ plain: true });
@@ -50,6 +54,16 @@ function toDomain(instance) {
     tripNumber: plain.tripNumber,
     customerId: plain.customerId,
     driverId: plain.driverId,
+    vehicleId: plain.vehicleId,
+    costPerKm: dec(plain.costPerKm),
+    estimatedDistanceKm: dec(plain.estimatedDistanceKm),
+    estimatedCost: dec(plain.estimatedCost),
+    actualDistanceKm: dec(plain.actualDistanceKm),
+    actualCost: dec(plain.actualCost),
+    odometerDistanceKm: dec(plain.odometerDistanceKm),
+    odometerCost: dec(plain.odometerCost),
+    totalCost: dec(plain.totalCost),
+    costBasis: plain.costBasis,
     origin: plain.origin,
     destination: plain.destination,
     endPoint: plain.endPoint,
@@ -82,6 +96,10 @@ function toDomain(instance) {
     driver: plain.Driver
       ? { id: plain.Driver.id, firstName: plain.Driver.firstName, lastName: plain.Driver.lastName, phone: plain.Driver.phone, vehicleNumber: plain.Driver.vehicleNumber }
       : null,
+    // Cost is deliberately not exposed here - trips are visible to drivers.
+    vehicle: plain.Vehicle
+      ? { id: plain.Vehicle.id, plateNumber: plain.Vehicle.plateNumber, vehicleType: plain.Vehicle.type, size: plain.Vehicle.size }
+      : null,
     stops: (plain.TripStops || []).map(stopToDomain).sort((a, b) => a.sequenceNo - b.sequenceNo),
   });
 }
@@ -89,6 +107,7 @@ function toDomain(instance) {
 const INCLUDE_RELATIONS = [
   { model: CustomerModel, attributes: ['id', 'companyName'] },
   { model: DriverModel, attributes: ['id', 'firstName', 'lastName', 'phone', 'vehicleNumber'] },
+  { model: VehicleModel, attributes: ['id', 'plateNumber', 'type', 'size'] },
   { model: TripStopModel, as: 'TripStops', include: [{ model: TripStopInvoiceModel, as: 'Invoices' }] },
 ];
 

@@ -16,6 +16,7 @@ import NavigationIcon from '@mui/icons-material/Navigation';
 import { MapContainer, TileLayer, Polyline, Marker, useMap } from 'react-leaflet';
 import L from 'leaflet';
 import { SRI_LANKA_CENTER, OSM_TILE_URL, OSM_ATTRIBUTION, OSRM_BASE } from '../../../config/googleMaps';
+import { useActiveLocations } from '../../locations/hooks/useLocations';
 
 const originIcon = L.divIcon({
   html: `<svg width="22" height="30" viewBox="0 0 22 30" xmlns="http://www.w3.org/2000/svg"><path d="M11 0C4.9 0 0 4.9 0 11c0 8.3 11 19 11 19s11-10.7 11-19C22 4.9 17.1 0 11 0z" fill="#16A34A"/><circle cx="11" cy="11" r="4.5" fill="white"/></svg>`,
@@ -36,6 +37,16 @@ function FitRoute({ coords }) {
     }
   }, [coords, map]);
   return null;
+}
+
+const normName = (s) => String(s || '').trim().toLowerCase();
+
+// Coordinates of a saved location, matched by id first and then by exact name.
+function savedCoords(locations, { locationId, name }) {
+  const list = locations || [];
+  const loc = (locationId && list.find((l) => l.id === locationId)) || list.find((l) => normName(l.name) === normName(name));
+  if (!loc || loc.latitude == null || loc.longitude == null) return null;
+  return { lat: Number(loc.latitude), lng: Number(loc.longitude) };
 }
 
 async function nominatimGeocode(place) {
@@ -77,6 +88,7 @@ export default function RouteOptimizationDialog({ open, trip, onClose, onStartTr
   const [originCoords, setOriginCoords] = useState(null);
   const [destCoords, setDestCoords] = useState(null);
   const [error, setError] = useState(null);
+  const { data: locations, isLoading: locationsLoading } = useActiveLocations();
 
   useEffect(() => {
     if (!open || !trip) return;
@@ -107,14 +119,18 @@ export default function RouteOptimizationDialog({ open, trip, onClose, onStartTr
         const originName = previousStop ? previousStop.locationName : trip.origin;
         const destName = nextPendingStop.locationName;
 
-        // Geocode both endpoints (rate-limit safe: sequential)
+        // Prefer the exact coordinates of saved locations; only fall back to a
+        // public name search (OpenStreetMap) for stops that aren't saved ones.
         const [oCoords, dCoords] = await Promise.all([
-          nominatimGeocode(originName),
-          nominatimGeocode(destName),
+          savedCoords(locations, { locationId: previousStop?.locationId, name: originName })
+            || nominatimGeocode(originName),
+          savedCoords(locations, { locationId: nextPendingStop.locationId, name: destName })
+            || nominatimGeocode(destName),
         ]);
 
         if (!oCoords || !dCoords) {
-          setError('Could not locate one or both stops. Check location names.');
+          const missing = [!oCoords && originName, !dCoords && destName].filter(Boolean).map((n) => `"${n}"`).join(' and ');
+          setError(`Could not locate ${missing}. Add it as a saved location (with a map pin) so the route can be calculated.`);
           setLoading(false);
           return;
         }
@@ -130,8 +146,9 @@ export default function RouteOptimizationDialog({ open, trip, onClose, onStartTr
       setLoading(false);
     };
 
-    calculate();
-  }, [open, trip]);
+    // Wait for saved locations so a slow load never sends a saved stop to the name search.
+    if (!locationsLoading) calculate();
+  }, [open, trip, locations, locationsLoading]);
 
   if (!open) return null;
 

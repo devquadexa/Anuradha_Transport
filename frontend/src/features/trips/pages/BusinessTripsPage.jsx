@@ -4,6 +4,11 @@ import PageHeader from '../../../components/layout-elements/PageHeader';
 import DataTable from '../../../components/data-table/DataTable';
 import MobileCard from '../../../components/data-table/MobileCard';
 import TripDetailDrawer from '../components/TripDetailDrawer';
+import PeriodReports from '../../reports/components/PeriodReports';
+import Tabs from '@mui/material/Tabs';
+import Tab from '@mui/material/Tab';
+import Stack from '@mui/material/Stack';
+import Chip from '@mui/material/Chip';
 import { useTripsList, usePendingApprovals, useApproveTrip } from '../hooks/useTrips';
 import { useActiveDrivers } from '../../drivers/hooks/useDrivers';
 import { useAuth } from '../../../context/AuthContext';
@@ -53,7 +58,7 @@ export default function BusinessTripsPage() {
   const isDriver = user?.role === 'DRIVER';
   const canApprove = hasPermission('trips:update') && !isDriver;
 
-  const [tab, setTab] = useState(0);
+  const [tab, setTab] = useState('completed');
 
   // Completed trips state
   const [page, setPage] = useState(1);
@@ -215,38 +220,14 @@ export default function BusinessTripsPage() {
         description="Completed trips, mileage details, and approval management."
       />
 
-      {/* Tabs */}
-      <div style={{ display: 'flex', gap: 4, borderBottom: '2px solid var(--border)', paddingBottom: 0, marginBottom: 4 }}>
-        <button
-          type="button"
-          onClick={() => setTab(0)}
-          style={{
-            padding: '10px 18px', fontWeight: 600, fontSize: '0.9em', cursor: 'pointer',
-            border: 'none', background: 'none', borderBottom: tab === 0 ? '2px solid var(--navy)' : '2px solid transparent',
-            color: tab === 0 ? 'var(--navy)' : 'var(--t3)', marginBottom: -2,
-          }}
-        >
-          Completed Trips
-        </button>
-        {canApprove && (
-          <button
-            type="button"
-            onClick={() => setTab(1)}
-            style={{
-              padding: '10px 18px', fontWeight: 600, fontSize: '0.9em', cursor: 'pointer',
-              border: 'none', background: 'none', borderBottom: tab === 1 ? '2px solid var(--navy)' : '2px solid transparent',
-              color: tab === 1 ? 'var(--navy)' : 'var(--t3)', marginBottom: -2,
-              display: 'flex', alignItems: 'center', gap: 8,
-            }}
-          >
-            Pending Approval
-            {pendingCount > 0 && <span className="badge badge-warning">{pendingCount}</span>}
-          </button>
-        )}
-      </div>
+      <Tabs value={tab} onChange={(_, v) => setTab(v)} sx={{ mb: 2, borderBottom: 1, borderColor: 'divider' }}>
+        <Tab value="completed" label="Completed Trips" />
+        {!isDriver && <Tab value="summary" label="Summary Reports" />}
+        {canApprove && <Tab value="approvals" label={<Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}><span>Pending Approval</span>{pendingCount > 0 && <Chip size="small" label={pendingCount} color="warning" sx={{ height: 20, fontSize: 11 }} />}</Stack>} />}
+      </Tabs>
 
       {/* Tab 0: Completed Trips */}
-      {tab === 0 && (
+      {tab === 'completed' && (
         <>
           <div className="filter-row" style={{ flexWrap: 'wrap' }}>
             <div className="search-wrap" style={{ flex: '1 1 240px', maxWidth: 420 }}>
@@ -317,7 +298,9 @@ export default function BusinessTripsPage() {
       )}
 
       {/* Tab 1: Pending Approvals */}
-      {tab === 1 && canApprove && (
+      {tab === 'summary' && !isDriver && <PeriodReports />}
+
+      {tab === 'approvals' && canApprove && (
         <>
           <DataTable
             columns={approvalColumns}
