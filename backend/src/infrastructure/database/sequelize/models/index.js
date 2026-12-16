@@ -13,6 +13,9 @@ const TripStop = require('./TripStop.model');
 const TripStopInvoice = require('./TripStopInvoice.model');
 const Location = require('./Location.model');
 const TripLocationPing = require('./TripLocationPing.model');
+const Vehicle = require('./Vehicle.model');
+const VehicleType = require('./VehicleType.model');
+const VehicleSize = require('./VehicleSize.model');
 
 // Associations
 Role.belongsToMany(Permission, { through: RolePermission, foreignKey: 'roleId', otherKey: 'permissionId' });
@@ -51,6 +54,15 @@ Location.belongsTo(Customer, { foreignKey: 'customerId' });
 Trip.hasMany(TripLocationPing, { foreignKey: 'tripId' });
 TripLocationPing.belongsTo(Trip, { foreignKey: 'tripId' });
 
+Vehicle.hasMany(Trip, { foreignKey: 'vehicleId' });
+Trip.belongsTo(Vehicle, { foreignKey: 'vehicleId' });
+
+VehicleSize.hasMany(Vehicle, { foreignKey: 'vehicleSizeId' });
+Vehicle.belongsTo(VehicleSize, { foreignKey: 'vehicleSizeId' });
+
+VehicleType.hasMany(Vehicle, { foreignKey: 'vehicleTypeId' });
+Vehicle.belongsTo(VehicleType, { foreignKey: 'vehicleTypeId' });
+
 module.exports = {
   sequelize,
   Role,
@@ -67,4 +79,7 @@ module.exports = {
   TripStopInvoice,
   Location,
   TripLocationPing,
+  Vehicle,
+  VehicleType,
+  VehicleSize,
 };

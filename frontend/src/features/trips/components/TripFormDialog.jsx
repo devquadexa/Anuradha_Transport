@@ -35,6 +35,8 @@ import DialogHeader from '../../../components/feedback/DialogHeader';
 import { useCustomersList } from '../../customers/hooks/useCustomers';
 import { useActiveLocations } from '../../locations/hooks/useLocations';
 import { useActiveDrivers } from '../../drivers/hooks/useDrivers';
+import VehicleSelect from '../../vehicles/components/VehicleSelect';
+import { useActiveVehicles } from '../../vehicles/hooks/useVehicles';
 import { getDrivingDistanceKm } from '../../../utils/gps';
 
 const stopSchema = Joi.object({
@@ -46,6 +48,7 @@ const tripSchema = Joi.object({
   // Derived automatically from the selected locations; not shown in the form.
   customerId: Joi.number().integer().positive().allow(null, ''),
   driverId: Joi.number().integer().positive().allow(null, ''),
+  vehicleId: Joi.number().integer().positive().allow(null, ''),
   originLocationId: Joi.number().integer().positive().allow(null, ''),
   origin: Joi.string().trim().min(1).max(255).required(),
   endPoint: Joi.string().trim().allow('').max(255),
@@ -59,6 +62,7 @@ const tripSchema = Joi.object({
 const DEFAULTS = {
   customerId: '',
   driverId: '',
+  vehicleId: '',
   originLocationId: '',
   origin: '',
   endPoint: '',
@@ -122,6 +126,7 @@ export default function TripFormDialog({ open, trip = null, submitting = false, 
   const customers = customersData?.data || [];
   const { data: allLocations = [] } = useActiveLocations();
   const { data: drivers = [] } = useActiveDrivers();
+  const { data: vehicles = [] } = useActiveVehicles();
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
 
@@ -144,6 +149,16 @@ export default function TripFormDialog({ open, trip = null, submitting = false, 
   const watchedEndPoint = watch('endPoint');
   const watchedStops = watch('stops');
   const selectedDriver = drivers.find((d) => d.id === watchedDriverId) || null;
+  const watchedVehicleId = watch('vehicleId');
+
+  // New trips: pre-select the vehicle whose plate matches the chosen driver's
+  // vehicle number (still changeable). Never overrides an existing choice.
+  useEffect(() => {
+    if (!open || isEdit || watchedVehicleId || !selectedDriver?.vehicleNumber) return;
+    const norm = (s) => String(s).replace(/\s+/g, '').toLowerCase();
+    const match = vehicles.find((v) => norm(v.plateNumber) === norm(selectedDriver.vehicleNumber));
+    if (match) setValue('vehicleId', match.id);
+  }, [open, isEdit, watchedVehicleId, selectedDriver, vehicles, setValue]);
 
   // Auto-generated trip name: "Origin → Final Destination [→ End Point]".
   const finalDestination = (watchedStops || []).filter((s) => s?.locationName?.trim()).slice(-1)[0]?.locationName || '';
@@ -215,6 +230,7 @@ export default function TripFormDialog({ open, trip = null, submitting = false, 
           ? {
               customerId: trip.customerId,
               driverId: trip.driverId || '',
+              vehicleId: trip.vehicleId || '',
               originLocationId: '',
               origin: trip.origin,
               endPoint: trip.endPoint || '',
@@ -248,6 +264,7 @@ export default function TripFormDialog({ open, trip = null, submitting = false, 
       customerId,
       destination: lastStop.locationName,
       driverId: values.driverId || null,
+      vehicleId: values.vehicleId || null,
     };
     // Remove frontend-only fields
     delete payload.originLocationId;
@@ -395,6 +412,20 @@ export default function TripFormDialog({ open, trip = null, submitting = false, 
                 </Stack>
               </Paper>
             )}
+
+            <Controller
+              name="vehicleId"
+              control={control}
+              render={({ field }) => (
+                <VehicleSelect
+                  value={field.value}
+                  onChange={field.onChange}
+                  current={trip?.vehicle}
+                  error={!!errors.vehicleId}
+                  helperText={errors.vehicleId?.message}
+                />
+              )}
+            />
 
             <Controller
               name="origin"

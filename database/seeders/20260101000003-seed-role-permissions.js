@@ -12,6 +12,14 @@ module.exports = {
     const superAdmin = roles.find((r) => r.name === 'SUPER_ADMIN');
     const admin = roles.find((r) => r.name === 'ADMIN');
     const driver = roles.find((r) => r.name === 'DRIVER');
+    if (!superAdmin || !admin || !driver) {
+      throw new Error('Required roles (SUPER_ADMIN, ADMIN, DRIVER) not found - check the roles seeder');
+    }
+
+    const existing = await queryInterface.sequelize.query('SELECT role_id, permission_id FROM role_permissions', {
+      type: Sequelize.QueryTypes.SELECT,
+    });
+    const existingPairs = new Set(existing.map((rp) => `${rp.role_id}:${rp.permission_id}`));
     const now = new Date();
 
     const byName = (name) => permissions.find((p) => p.name === name);
@@ -23,7 +31,9 @@ module.exports = {
         if (!permission) {
           throw new Error(`Permission "${name}" not found - check the permissions seeder`);
         }
-        rows.push({ role_id: roleId, permission_id: permission.id, created_at: now });
+        if (!existingPairs.has(`${roleId}:${permission.id}`)) {
+          rows.push({ role_id: roleId, permission_id: permission.id, created_at: now });
+        }
       });
     };
 
@@ -47,6 +57,10 @@ module.exports = {
       'trips:update',
       'trips:delete',
       'trips:assign',
+      'vehicles:create',
+      'vehicles:read',
+      'vehicles:update',
+      'vehicles:delete',
       'users:create',
       'users:read',
       'users:update',
@@ -59,6 +73,8 @@ module.exports = {
     // beyond being authenticated), so no `users:read` permission is granted
     // here - that would otherwise allow listing all users.
     assign(driver.id, ['trips:read', 'trips:create', 'customers:read']);
+
+    if (rows.length === 0) return;
 
     await queryInterface.bulkInsert('role_permissions', rows);
   },

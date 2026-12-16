@@ -10,6 +10,9 @@ function buildRouter(container) {
   router.use('/drivers', require('./driver.routes')(container.driverController));
   router.use('/trips', require('./trip.routes')(container.tripController));
   router.use('/locations', require('./location.routes')(container.locationController));
+  router.use('/vehicles', require('./vehicle.routes')(container.vehicleController));
+  router.use('/vehicle-sizes', require('./vehicleSize.routes')(container.vehicleSizeController));
+  router.use('/settings', require('./settings.routes')(container.settingsController));
   router.use('/tracking', require('./tracking.routes')(container.trackingController));
   router.use('/divisions', require('./division.routes')());
 

@@ -32,6 +32,9 @@ const TRIP_STATUS_COLORS = {
 
 const STATUS_OPTIONS = ['pending', 'assigned', 'in_progress', 'completed', 'cancelled'];
 
+const moneyFmt = new Intl.NumberFormat('en-LK', { style: 'currency', currency: 'LKR', minimumFractionDigits: 2 });
+const formatMoney = (v) => moneyFmt.format(v);
+
 export default function TripsListPage() {
   const { hasPermission, user } = useAuth();
   const isDriver = user?.role === 'DRIVER';
@@ -154,6 +157,14 @@ export default function TripsListPage() {
       render: (row) => <span>{row.origin} → {row.destination}</span>,
     },
     { field: 'scheduledDate', headerName: 'Scheduled', sortable: true },
+    { field: 'vehicle', headerName: 'Vehicle', render: (row) => row.vehicle?.plateNumber || '—' },
+    {
+      field: 'cost', headerName: 'Cost',
+      // Final cost once completed, otherwise the estimate (prefixed ~). Drivers never receive costs.
+      render: (row) => (row.totalCost != null
+        ? <strong>{formatMoney(row.totalCost)}</strong>
+        : row.estimatedCost != null ? <span title="Estimate" style={{ color: 'var(--t3)' }}>~ {formatMoney(row.estimatedCost)}</span> : '—'),
+    },
     {
       field: 'driver', headerName: 'Driver',
       render: (row) => row.driver

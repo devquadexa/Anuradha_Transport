@@ -1,5 +1,6 @@
 const { NotFoundError, ValidationError, ForbiddenError } = require('../../../domain/errors');
 const RoleName = require('../../../domain/enums/RoleName');
+const { finalize } = require('./tripCost');
 
 const TIMESTAMP_FIELD_BY_STATUS = {
   in_progress: 'startedAt',
@@ -12,10 +13,11 @@ const TIMESTAMP_FIELD_BY_STATUS = {
  * trips assigned to them; Admin/Super Admin may transition any trip.
  */
 class UpdateTripStatusUseCase {
-  constructor(tripRepository, driverRepository, logger) {
+  constructor(tripRepository, driverRepository, logger, systemSettingsRepository) {
     this.tripRepository = tripRepository;
     this.driverRepository = driverRepository;
     this.logger = logger;
+    this.systemSettingsRepository = systemSettingsRepository;
   }
 
   async execute(tripId, nextStatus, actor, gps = {}, extra = {}) {
@@ -47,6 +49,13 @@ class UpdateTripStatusUseCase {
       updates.approvalStatus = 'pending';
       if (extra.finalOdometerReading != null) {
         updates.finalOdometerReading = extra.finalOdometerReading;
+      }
+
+      // Lock in the final cost: both the actual-mileage and odometer figures are
+      // stored, and the admin-chosen basis decides the official total.
+      if (trip.costPerKm != null) {
+        const basis = this.systemSettingsRepository ? await this.systemSettingsRepository.getTripCostBasis() : 'odometer';
+        Object.assign(updates, finalize(trip.costPerKm, trip.stops, updates.finalOdometerReading ?? trip.finalOdometerReading, basis));
       }
     }
 

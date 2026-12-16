@@ -65,36 +65,36 @@
   width: 40px;
   height: 40px;
   border-radius: 10px;
-  border: 1px solid #E2E8F0;
-  background: #FFFFFF;
-  color: #334155;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--t2);
   cursor: pointer;
   transition: background 0.12s;
 }
-.dl-topbar-btn:hover { background: #F8FAFC; }
+.dl-topbar-btn:hover { background: var(--surface-subtle); }
 
 /* Profile pill */
 .dl-profile-pill {
   height: 44px;
   padding: 0 10px 0 6px;
   border-radius: 12px;
-  border: 1px solid #E2E8F0;
-  background: #FFFFFF;
+  border: 1px solid var(--border);
+  background: var(--surface);
   cursor: pointer;
   display: flex;
   align-items: center;
   gap: 10px;
   transition: background 0.12s;
 }
-.dl-profile-pill:hover { background: #F8FAFC; }
+.dl-profile-pill:hover { background: var(--surface-subtle); }
 
 /* Dropdown */
 .dl-dropdown {
   position: absolute;
   top: calc(100% + 8px);
   right: 0;
-  background: #FFFFFF;
-  border: 1px solid #E2E8F0;
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 12px;
   box-shadow: 0 8px 24px rgba(15,23,42,0.12);
   min-width: 220px;
@@ -108,7 +108,7 @@
   padding: 10px 16px;
   font-size: 14px;
   font-weight: 500;
-  color: #0F172A;
+  color: var(--t1);
   cursor: pointer;
   border: 0;
   background: transparent;
@@ -117,9 +117,9 @@
   font-family: 'Instrument Sans', system-ui, sans-serif;
   transition: background 0.1s;
 }
-.dl-dropdown-item:hover { background: #F8FAFC; }
-.dl-dropdown-item.danger { color: #DC2626; }
-.dl-dropdown-item.danger:hover { background: #FEF2F2; }
+.dl-dropdown-item:hover { background: var(--surface-subtle); }
+.dl-dropdown-item.danger { color: var(--error); }
+.dl-dropdown-item.danger:hover { background: var(--error-bg); }
 
 /* Mobile backdrop */
 .dl-backdrop { display: none; }

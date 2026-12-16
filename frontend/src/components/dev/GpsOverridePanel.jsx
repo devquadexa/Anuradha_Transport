@@ -7,7 +7,7 @@ import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import ExpandLessIcon from '@mui/icons-material/ExpandLess';
 import { MapContainer, TileLayer, Marker, useMapEvents } from 'react-leaflet';
 import L from 'leaflet';
-import { SRI_LANKA_CENTER, OSM_TILE_URL, OSM_ATTRIBUTION, NOMINATIM_BASE, NOMINATIM_HEADERS } from '../../config/googleMaps';
+import { SRI_LANKA_CENTER, OSM_TILE_URL, OSM_ATTRIBUTION, NOMINATIM_BASE, NOMINATIM_HEADERS, PHOTON_BASE } from '../../config/googleMaps';
 
 const pinIcon = L.divIcon({
   html: `<svg width="22" height="30" viewBox="0 0 22 30" xmlns="http://www.w3.org/2000/svg"><path d="M11 0C4.9 0 0 4.9 0 11c0 8.3 11 19 11 19s11-10.7 11-19C22 4.9 17.1 0 11 0z" fill="#16A34A"/><circle cx="11" cy="11" r="4.5" fill="white"/></svg>`,
@@ -25,6 +25,26 @@ const PRESETS = [
   { label: 'Matara', lat: 5.9485, lng: 80.5353 },
 ];
 
+async function photonFirst(text) {
+  try {
+    const q = encodeURIComponent(text);
+    const res = await fetch(`${PHOTON_BASE}/?q=${q}&limit=1&lang=en&bbox=79.0,5.5,82.5,10.2`);
+    if (!res.ok) return null;
+    const [lng, lat] = (await res.json()).features?.[0]?.geometry?.coordinates || [];
+    return lat != null ? { lat, lng } : null;
+  } catch { return null; }
+}
+
+async function nominatimFirst(text) {
+  try {
+    const q = encodeURIComponent(text + ', Sri Lanka');
+    const res = await fetch(`${NOMINATIM_BASE}/search?q=${q}&format=json&limit=1&countrycodes=lk`, { headers: NOMINATIM_HEADERS });
+    if (!res.ok) return null;
+    const data = await res.json();
+    return data.length > 0 ? { lat: parseFloat(data[0].lat), lng: parseFloat(data[0].lon) } : null;
+  } catch { return null; }
+}
+
 function MapClickSetter({ onSetPosition }) {
   useMapEvents({ click: (e) => onSetPosition(e.latlng) });
   return null;
@@ -34,6 +54,7 @@ export default function GpsOverridePanel() {
   const [expanded, setExpanded] = useState(false);
   const [position, setPosition] = useState(window.__GPS_OVERRIDE || null);
   const [searchText, setSearchText] = useState('');
+  const [searchStatus, setSearchStatus] = useState(null); // 'searching' | 'notfound' | null
 
   const applyPosition = useCallback((lat, lng) => {
     const pos = { latitude: lat, longitude: lng };
@@ -46,15 +67,17 @@ export default function GpsOverridePanel() {
   const handlePreset = (preset) => applyPosition(preset.lat, preset.lng);
 
   const handleSearch = async () => {
-    if (!searchText.trim()) return;
-    try {
-      const q = encodeURIComponent(searchText + ', Sri Lanka');
-      const res = await fetch(`${NOMINATIM_BASE}/search?q=${q}&format=json&limit=1&countrycodes=lk`, { headers: NOMINATIM_HEADERS });
-      if (res.ok) {
-        const data = await res.json();
-        if (data.length > 0) applyPosition(parseFloat(data[0].lat), parseFloat(data[0].lon));
-      }
-    } catch { /* silent */ }
+    const text = searchText.trim();
+    if (!text) return;
+    setSearchStatus('searching');
+    // Photon handles place/business names far better than Nominatim; Nominatim is the fallback for addresses.
+    const found = (await photonFirst(text)) || (await nominatimFirst(text));
+    if (found) {
+      applyPosition(found.lat, found.lng);
+      setSearchStatus(null);
+    } else {
+      setSearchStatus('notfound');
+    }
   };
 
   const handleClear = () => {
@@ -97,7 +120,7 @@ export default function GpsOverridePanel() {
             value={searchText}
             onChange={(e) => setSearchText(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
-            sx={{ mb: 1 }}
+            sx={{ mb: searchStatus ? 0.5 : 1 }}
             InputProps={{
               endAdornment: (
                 <InputAdornment position="end">
@@ -108,6 +131,12 @@ export default function GpsOverridePanel() {
               ),
             }}
           />
+
+          {searchStatus && (
+            <Typography variant="caption" sx={{ display: 'block', mb: 1, color: searchStatus === 'notfound' ? 'error.main' : 'text.secondary' }}>
+              {searchStatus === 'searching' ? 'Searching…' : 'No match found. Try a nearby town, or click the map to drop a pin.'}
+            </Typography>
+          )}
 
           <Stack direction="row" sx={{ flexWrap: 'wrap', gap: 0.5, mb: 1 }}>
             {PRESETS.map((p) => (

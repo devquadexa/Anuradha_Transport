@@ -1,7 +1,12 @@
 'use strict';
 
 module.exports = {
-  async up(queryInterface) {
+  async up(queryInterface, Sequelize) {
+    const existing = await queryInterface.sequelize.query('SELECT id FROM customers LIMIT 1', {
+      type: Sequelize.QueryTypes.SELECT,
+    });
+    if (existing.length > 0) return;
+
     const now = new Date();
     await queryInterface.bulkInsert('customers', [
       {

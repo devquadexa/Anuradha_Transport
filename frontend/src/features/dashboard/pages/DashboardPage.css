@@ -1,12 +1,12 @@
 /* DashboardPage styles */
 
 .dp-card {
-  background: #FFFFFF;
-  border: 1px solid #E2E8F0;
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 14px;
   padding: 20px 22px;
   box-sizing: border-box;
-  box-shadow: 0 1px 2px rgba(15,23,42,0.04);
+  box-shadow: var(--sh-card);
 }
 
 .dp-card:hover {
@@ -20,7 +20,7 @@
   padding: 0 14px;
   height: 32px;
   background: transparent;
-  color: #475569;
+  color: var(--t2);
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
@@ -28,8 +28,8 @@
   transition: background 0.12s, color 0.12s, box-shadow 0.12s;
 }
 .dp-seg-btn.active {
-  background: #FFFFFF;
-  color: #1E3A8A;
+  background: var(--surface);
+  color: var(--navy);
   box-shadow: 0 1px 2px rgba(15,23,42,0.12);
 }
 
@@ -38,7 +38,7 @@
   padding: 0 16px;
   border-radius: 8px;
   border: 1px solid #3B5BDB;
-  background: #1E3A8A;
+  background: var(--navy);
   color: #FFFFFF;
   font-size: 14px;
   font-weight: 600;
@@ -55,9 +55,9 @@
   height: 40px;
   padding: 0 16px;
   border-radius: 8px;
-  border: 1px solid #CBD5E1;
-  background: #FFFFFF;
-  color: #0F172A;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--t1);
   font-size: 14px;
   font-weight: 600;
   cursor: pointer;
@@ -67,12 +67,12 @@
   font-family: 'Instrument Sans', system-ui, sans-serif;
   transition: background 0.12s;
 }
-.dp-btn-secondary:hover { background: #F8FAFC; }
+.dp-btn-secondary:hover { background: var(--surface-subtle); }
 
 .dp-view-link {
   font-size: 13px;
   font-weight: 600;
-  color: #1E3A8A;
+  color: var(--navy);
   text-decoration: none;
 }
 .dp-view-link:hover { text-decoration: underline; }

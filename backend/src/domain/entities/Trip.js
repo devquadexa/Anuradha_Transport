@@ -4,6 +4,16 @@ class Trip {
     tripNumber,
     customerId,
     driverId,
+    vehicleId,
+    costPerKm,
+    estimatedDistanceKm,
+    estimatedCost,
+    actualDistanceKm,
+    actualCost,
+    odometerDistanceKm,
+    odometerCost,
+    totalCost,
+    costBasis,
     origin,
     destination,
     endPoint,
@@ -34,12 +44,23 @@ class Trip {
     deletedAt,
     customer,
     driver,
+    vehicle,
     stops = [],
   }) {
     this.id = id;
     this.tripNumber = tripNumber;
     this.customerId = customerId;
     this.driverId = driverId;
+    this.vehicleId = vehicleId;
+    this.costPerKm = costPerKm;
+    this.estimatedDistanceKm = estimatedDistanceKm;
+    this.estimatedCost = estimatedCost;
+    this.actualDistanceKm = actualDistanceKm;
+    this.actualCost = actualCost;
+    this.odometerDistanceKm = odometerDistanceKm;
+    this.odometerCost = odometerCost;
+    this.totalCost = totalCost;
+    this.costBasis = costBasis;
     this.origin = origin;
     this.destination = destination;
     this.endPoint = endPoint;

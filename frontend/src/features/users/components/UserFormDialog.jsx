@@ -39,11 +39,6 @@ export default function UserFormDialog({ open, user = null, submitting = false, 
       nicNumber: '',
       licenseNumber: '',
       licenseExpiry: '',
-      vehicleNumber: '',
-      insuranceProvider: '',
-      insurancePolicyNumber: '',
-      insuranceExpiry: '',
-      address: '',
       driverNotes: '',
     },
   });
@@ -66,18 +61,12 @@ export default function UserFormDialog({ open, user = null, submitting = false, 
           nicNumber: user.driver?.nicNumber || '',
           licenseNumber: user.driver?.licenseNumber || '',
           licenseExpiry: user.driver?.licenseExpiry?.slice(0, 10) || '',
-          vehicleNumber: user.driver?.vehicleNumber || '',
-          insuranceProvider: user.driver?.insuranceProvider || '',
-          insurancePolicyNumber: user.driver?.insurancePolicyNumber || '',
-          insuranceExpiry: user.driver?.insuranceExpiry?.slice(0, 10) || '',
-          address: user.driver?.address || '',
           driverNotes: user.driver?.notes || '',
         });
       } else {
         reset({
           firstName: '', lastName: '', email: '', phone: '', roleId: '', status: 'active', password: '',
-          nicNumber: '', licenseNumber: '', licenseExpiry: '', vehicleNumber: '',
-          insuranceProvider: '', insurancePolicyNumber: '', insuranceExpiry: '', address: '', driverNotes: '',
+          nicNumber: '', licenseNumber: '', licenseExpiry: '', driverNotes: '',
         });
       }
     }
@@ -100,11 +89,6 @@ export default function UserFormDialog({ open, user = null, submitting = false, 
       payload.nicNumber = values.nicNumber;
       payload.licenseNumber = values.licenseNumber;
       payload.licenseExpiry = values.licenseExpiry;
-      payload.vehicleNumber = values.vehicleNumber || null;
-      payload.insuranceProvider = values.insuranceProvider || null;
-      payload.insurancePolicyNumber = values.insurancePolicyNumber || null;
-      payload.insuranceExpiry = values.insuranceExpiry || null;
-      payload.address = values.address || null;
       payload.driverNotes = values.driverNotes || null;
     }
     onSubmit(payload);
@@ -216,26 +200,6 @@ export default function UserFormDialog({ open, user = null, submitting = false, 
               <Grid size={{ xs: 12, sm: 6 }}>
                 <Controller name="licenseExpiry" control={control} rules={{ required: isDriverRole ? 'Required for drivers' : false }}
                   render={({ field }) => <TextField {...field} type="date" label="License Expiry" fullWidth InputLabelProps={{ shrink: true }} error={!!errors.licenseExpiry} helperText={errors.licenseExpiry?.message} />} />
-              </Grid>
-              <Grid size={{ xs: 12, sm: 6 }}>
-                <Controller name="vehicleNumber" control={control}
-                  render={({ field }) => <TextField {...field} label="Vehicle Number" fullWidth />} />
-              </Grid>
-              <Grid size={{ xs: 12, sm: 6 }}>
-                <Controller name="insuranceProvider" control={control}
-                  render={({ field }) => <TextField {...field} label="Insurance Provider" fullWidth placeholder="e.g., Ceylinco" />} />
-              </Grid>
-              <Grid size={{ xs: 12, sm: 6 }}>
-                <Controller name="insurancePolicyNumber" control={control}
-                  render={({ field }) => <TextField {...field} label="Insurance Policy No." fullWidth />} />
-              </Grid>
-              <Grid size={{ xs: 12, sm: 6 }}>
-                <Controller name="insuranceExpiry" control={control}
-                  render={({ field }) => <TextField {...field} type="date" label="Insurance Expiry" fullWidth InputLabelProps={{ shrink: true }} />} />
-              </Grid>
-              <Grid size={{ xs: 12, sm: 6 }}>
-                <Controller name="address" control={control}
-                  render={({ field }) => <TextField {...field} label="Address" fullWidth />} />
               </Grid>
               <Grid size={{ xs: 12, sm: 6 }}>
                 <Controller name="driverNotes" control={control}

@@ -24,6 +24,7 @@ import GpsFixedIcon from '@mui/icons-material/GpsFixed';
 import AddIcon from '@mui/icons-material/Add';
 import RemoveCircleOutlineIcon from '@mui/icons-material/RemoveCircle';
 import EventIcon from '@mui/icons-material/Event';
+import LocalShippingIcon from '@mui/icons-material/LocalShipping';
 import Inventory2Icon from '@mui/icons-material/Inventory2';
 import ReportProblemIcon from '@mui/icons-material/ReportProblem';
 import ArrowUpwardIcon from '@mui/icons-material/ArrowUpward';
@@ -33,6 +34,7 @@ import { getCurrentPosition, getDrivingDistanceKm, reverseGeocode } from '../../
 import { startTracking, stopTracking } from '../../../services/gpsTracker';
 import RouteOptimizationDialog from './RouteOptimizationDialog';
 import MeterReadingDialog from './MeterReadingDialog';
+import TripCostCard from './TripCostCard';
 
 const TRIP_STATUS_COLORS = {
   pending: 'default',
@@ -407,6 +409,17 @@ export default function TripDetailDrawer({
                 fullWidth
               />
             </Stack>
+
+            {trip.vehicle && (
+              <InfoTile
+                icon={<LocalShippingIcon fontSize="small" />}
+                label="Vehicle"
+                value={[trip.vehicle.plateNumber, trip.vehicle.vehicleType, trip.vehicle.size].filter(Boolean).join(' • ')}
+                fullWidth
+              />
+            )}
+
+            <TripCostCard trip={trip} />
 
             {trip.cargoDescription && (
               <InfoTile icon={<Inventory2Icon fontSize="small" />} label="Cargo" value={trip.cargoDescription} fullWidth />

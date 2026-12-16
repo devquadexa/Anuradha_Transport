@@ -28,6 +28,7 @@ import BusinessIcon from '@mui/icons-material/Business';
 import StraightenIcon from '@mui/icons-material/Straighten';
 import { useSnackbar } from 'notistack';
 import { useActiveLocations } from '../../locations/hooks/useLocations';
+import VehicleSelect from '../../vehicles/components/VehicleSelect';
 import { useCreateTrip } from '../hooks/useTrips';
 import { getDrivingDistanceKm } from '../../../utils/gps';
 
@@ -40,6 +41,7 @@ const stopSchema = Joi.object({
 });
 
 const schema = Joi.object({
+  vehicleId: Joi.number().integer().positive().allow(null, ''),
   origin: Joi.string().trim().min(1).max(255).required().messages({
     'string.empty': 'Starting point is required',
     'any.required': 'Starting point is required',
@@ -58,6 +60,7 @@ const schema = Joi.object({
 });
 
 const DEFAULTS = {
+  vehicleId: '',
   origin: '',
   endPoint: '',
   scheduledDate: '',
@@ -240,6 +243,7 @@ export default function DriverTripCreatePage() {
       customerId,
       origin: values.origin,
       destination: lastStop.locationName,
+      ...(values.vehicleId && { vehicleId: values.vehicleId }),
       ...(values.endPoint && { endPoint: values.endPoint }),
       scheduledDate: values.scheduledDate,
       ...(values.scheduledTime && { scheduledTime: values.scheduledTime }),
@@ -590,8 +594,20 @@ export default function DriverTripCreatePage() {
           borderColor: 'divider',
         }}
       >
-        <SectionHeader icon={NotesIcon} title="Notes" />
+        <SectionHeader icon={NotesIcon} title="Vehicle & Notes" />
         <Stack spacing={2}>
+          <Controller
+            name="vehicleId"
+            control={control}
+            render={({ field }) => (
+              <VehicleSelect
+                value={field.value}
+                onChange={field.onChange}
+                error={!!errors.vehicleId}
+                helperText={errors.vehicleId?.message || 'Which vehicle will you use for this trip?'}
+              />
+            )}
+          />
           <Controller
             name="cargoDescription"
             control={control}

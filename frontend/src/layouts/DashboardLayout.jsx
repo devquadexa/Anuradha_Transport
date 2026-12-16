@@ -35,6 +35,15 @@ function TruckIcon() {
     </svg>
   );
 }
+function VehicleIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true">
+      <path d="M2 7h12v9H2z" /><path d="M14 10h3.5L21 13v3h-7" />
+      <circle cx="6.5" cy="17.5" r="1.8" /><circle cx="17.5" cy="17.5" r="1.8" />
+      <path d="M5 10h6" />
+    </svg>
+  );
+}
 function PinIcon() {
   return (
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true">
@@ -62,6 +71,13 @@ function ReportsIcon() {
   return (
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true">
       <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />
+    </svg>
+  );
+}
+function SettingsIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+      <path d="M4 7h10M18 7h2M4 17h2M10 17h10" /><circle cx="16" cy="7" r="2.2" /><circle cx="8" cy="17" r="2.2" />
     </svg>
   );
 }
@@ -250,6 +266,13 @@ export default function DashboardLayout() {
           </NavLink>
         )}
 
+        {hasPermission('vehicles:read') && (
+          <NavLink to="/vehicles" className={({ isActive }) => `dl-nav-link${isActive ? ' active' : ''}`} style={S.navItem}>
+            <VehicleIcon />
+            Vehicles
+          </NavLink>
+        )}
+
         {hasPermission('trips:read') && (
           <NavLink to="/business-trips" className={({ isActive }) => `dl-nav-link${isActive ? ' active' : ''}`} style={S.navItem}>
             <ReportsIcon />
@@ -258,13 +281,21 @@ export default function DashboardLayout() {
         )}
 
         {/* ADMINISTRATION */}
-        {hasPermission('users:read') && (
+        {(hasPermission('users:read') || hasPermission('vehicles:read')) && (
           <>
             <div style={S.navLabel}>Administration</div>
-            <NavLink to="/users" className={({ isActive }) => `dl-nav-link${isActive ? ' active' : ''}`} style={S.navItem}>
-              <UsersIcon />
-              Users
-            </NavLink>
+            {hasPermission('users:read') && (
+              <NavLink to="/users" className={({ isActive }) => `dl-nav-link${isActive ? ' active' : ''}`} style={S.navItem}>
+                <UsersIcon />
+                Users
+              </NavLink>
+            )}
+            {hasPermission('vehicles:read') && (
+              <NavLink to="/settings" className={({ isActive }) => `dl-nav-link${isActive ? ' active' : ''}`} style={S.navItem}>
+                <SettingsIcon />
+                Settings
+              </NavLink>
+            )}
           </>
         )}
       </nav>
@@ -322,7 +353,7 @@ export default function DashboardLayout() {
             <div style={{ ...S.brandIcon, width: 28, height: 28 }}>
               <TruckIcon />
             </div>
-            <span style={{ fontWeight: 700, fontSize: 14, color: '#0F172A', fontFamily: FONT }}>Anuradha</span>
+            <span style={{ fontWeight: 700, fontSize: 14, color: 'var(--t1)', fontFamily: FONT }}>Anuradha</span>
           </div>
 
           {/* Search */}
@@ -407,11 +438,11 @@ export default function DashboardLayout() {
                   <div style={S.dropdownHeader}>
                     <span style={S.topbarAvatar}>{initials(user)}</span>
                     <div>
-                      <div style={{ fontSize: 14, fontWeight: 600, color: '#0F172A' }}>{user?.fullName}</div>
-                      <div style={{ fontSize: 12, color: '#64748B' }}>{user?.email}</div>
+                      <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--t1)' }}>{user?.fullName}</div>
+                      <div style={{ fontSize: 12, color: 'var(--t3)' }}>{user?.email}</div>
                     </div>
                   </div>
-                  <div style={{ borderTop: '1px solid #E2E8F0' }} />
+                  <div style={{ borderTop: '1px solid var(--border)' }} />
                   <button type="button" className="dl-dropdown-item danger" onClick={handleLogout}>
                     <LogoutIcon />
                     Sign out
@@ -436,9 +467,12 @@ const S = {
   root: {
     display: 'grid',
     gridTemplateColumns: '248px minmax(0,1fr)',
-    height: '100vh',
-    overflow: 'hidden',
-    background: '#F4F6FA',
+    // Pinned to the viewport and clipped (not just hidden) so nothing can scroll
+    // the shell itself and shift the sidebar / top bar between pages.
+    position: 'fixed',
+    inset: 0,
+    overflow: 'clip',
+    background: 'var(--bg)',
     fontFamily: FONT,
   },
   sidebar: {
@@ -448,7 +482,7 @@ const S = {
     flexDirection: 'column',
     padding: '22px 14px',
     boxSizing: 'border-box',
-    height: '100vh',
+    height: '100%',
     overflowY: 'auto',
   },
   brand: {
@@ -551,13 +585,13 @@ const S = {
     display: 'flex',
     flexDirection: 'column',
     minWidth: 0,
-    height: '100vh',
+    height: '100%',
     overflowY: 'auto',
   },
   topbar: {
     height: 72,
-    background: '#FFFFFF',
-    borderBottom: '1px solid #E2E8F0',
+    background: 'var(--surface)',
+    borderBottom: '1px solid var(--border)',
     display: 'flex',
     alignItems: 'center',
     gap: 16,
@@ -592,11 +626,11 @@ const S = {
     height: 42,
     boxSizing: 'border-box',
     padding: '0 64px 0 42px',
-    border: '1px solid #E2E8F0',
+    border: '1px solid var(--border)',
     borderRadius: 10,
-    background: '#F8FAFC',
+    background: 'var(--surface-subtle)',
     fontSize: 14,
-    color: '#0F172A',
+    color: 'var(--t1)',
     fontFamily: FONT,
     outline: 'none',
   },
@@ -608,11 +642,11 @@ const S = {
     fontFamily: FONT,
     fontSize: 11,
     fontWeight: 600,
-    color: '#64748B',
-    border: '1px solid #CBD5E1',
+    color: 'var(--t3)',
+    border: '1px solid var(--border-strong)',
     borderRadius: 6,
     padding: '2px 6px',
-    background: '#FFFFFF',
+    background: 'var(--surface)',
   },
   topbarRight: {
     marginLeft: 'auto',
@@ -628,13 +662,13 @@ const S = {
     height: 7,
     borderRadius: '50%',
     background: '#3B5BDB',
-    border: '2px solid #FFFFFF',
+    border: '2px solid var(--surface)',
     boxSizing: 'content-box',
   },
   divider: {
     width: 1,
     height: 28,
-    background: '#E2E8F0',
+    background: 'var(--border)',
     margin: '0 6px',
   },
   topbarAvatar: {
@@ -658,13 +692,13 @@ const S = {
     display: 'block',
     fontSize: 13,
     fontWeight: 600,
-    color: '#0F172A',
+    color: 'var(--t1)',
     whiteSpace: 'nowrap',
   },
   profileRole: {
     display: 'block',
     fontSize: 12,
-    color: '#64748B',
+    color: 'var(--t3)',
     whiteSpace: 'nowrap',
   },
   dropdownHeader: {

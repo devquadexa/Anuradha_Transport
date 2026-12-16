@@ -18,13 +18,13 @@ const FONT = "'Instrument Sans', system-ui, sans-serif";
 const SERIF = "'Instrument Serif', Georgia, serif";
 
 const STATUS_BADGE = {
-  pending:     { bg: '#FEF3C7', color: '#92400E' },
-  assigned:    { bg: '#E0F2FE', color: '#075985' },
-  in_progress: { bg: '#DBEAFE', color: '#1E40AF' },
-  in_transit:  { bg: '#DBEAFE', color: '#1E40AF' },
-  completed:   { bg: '#D1FAE5', color: '#065F46' },
-  delivered:   { bg: '#D1FAE5', color: '#065F46' },
-  cancelled:   { bg: '#FEE2E2', color: '#991B1B' },
+  pending:     { bg: 'var(--warning-bg)', color: 'var(--warning-text)' },
+  assigned:    { bg: 'var(--info-bg)', color: 'var(--info-text)' },
+  in_progress: { bg: 'var(--navy-muted)', color: 'var(--navy)' },
+  in_transit:  { bg: 'var(--navy-muted)', color: 'var(--navy)' },
+  completed:   { bg: 'var(--success-bg)', color: 'var(--success-text)' },
+  delivered:   { bg: 'var(--success-bg)', color: 'var(--success-text)' },
+  cancelled:   { bg: 'var(--error-bg)', color: 'var(--error-text)' },
 };
 
 function formatDate(d) {
@@ -49,7 +49,7 @@ function KpiCard({ label, value, subtitle, icon, loading }) {
 function ProgressRow({ label, value, pct }) {
   return (
     <div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, color: '#334155', marginBottom: 8 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, color: 'var(--t2)', marginBottom: 8 }}>
         <span>{label}</span><strong>{value}</strong>
       </div>
       <div style={S.barTrack}>
@@ -107,7 +107,7 @@ export default function DashboardPage() {
           <p style={S.dateStr}>{formatDate(new Date())}</p>
           <h1 style={S.h1}>
             {greeting},{' '}
-            <em style={{ fontStyle: 'italic', color: '#1E3A8A' }}>{user?.firstName || 'System'}.</em>
+            <em style={{ fontStyle: 'italic', color: 'var(--navy)' }}>{user?.firstName || 'System'}.</em>
           </h1>
           <p style={S.greetingSub}>Here's what's happening across your transport operations today.</p>
         </div>
@@ -215,19 +215,19 @@ export default function DashboardPage() {
             <div style={S.emptyState}>Loading…</div>
           ) : trips.length === 0 ? (
             <div style={S.emptyState}>
-              <TruckIcon size={34} stroke="#94A3B8" />
-              <div style={{ fontWeight: 600, fontSize: 14, color: '#334155', marginTop: 10 }}>No trips yet</div>
-              <div style={{ fontSize: 13, color: '#64748B' }}>Trips you create will appear here as they are scheduled.</div>
+              <TruckIcon size={34} stroke="var(--t4)" />
+              <div style={{ fontWeight: 600, fontSize: 14, color: 'var(--t2)', marginTop: 10 }}>No trips yet</div>
+              <div style={{ fontSize: 13, color: 'var(--t3)' }}>Trips you create will appear here as they are scheduled.</div>
             </div>
           ) : (
             <div>
               {trips.map((trip) => {
-                const badge = STATUS_BADGE[trip.status] || { bg: '#F1F5F9', color: '#475569' };
+                const badge = STATUS_BADGE[trip.status] || { bg: 'var(--surface-muted)', color: 'var(--t2)' };
                 return (
                   <div key={trip.id} style={S.tableRow}>
-                    <span style={{ fontSize: 13, fontWeight: 600, color: '#0F172A', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{trip.tripNumber}</span>
-                    <span style={{ fontSize: 13, color: '#475569', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{trip.origin} → {trip.destination}</span>
-                    <span style={{ fontSize: 13, color: '#475569', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{trip.driverName || '—'}</span>
+                    <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--t1)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{trip.tripNumber}</span>
+                    <span style={{ fontSize: 13, color: 'var(--t2)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{trip.origin} → {trip.destination}</span>
+                    <span style={{ fontSize: 13, color: 'var(--t2)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{trip.driverName || '—'}</span>
                     <span style={{ ...S.statusBadge, background: badge.bg, color: badge.color }}>
                       {trip.status?.replace('_', ' ')}
                     </span>
@@ -256,12 +256,12 @@ export default function DashboardPage() {
             <h2 style={{ ...S.cardTitle, marginBottom: 14 }}>Cargo status</h2>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               {[
-                { label: 'Booked',     color: '#1E3A8A', value: 0 },
+                { label: 'Booked',     color: 'var(--navy)', value: 0 },
                 { label: 'In transit', color: '#3B5BDB', value: 0 },
                 { label: 'Delivered',  color: '#7DA2E8', value: 0 },
-                { label: 'Delayed',    color: '#CBD5E1', value: 0 },
+                { label: 'Delayed',    color: 'var(--border-strong)', value: 0 },
               ].map(({ label, color, value }) => (
-                <div key={label} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 13, color: '#334155' }}>
+                <div key={label} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 13, color: 'var(--t2)' }}>
                   <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                     <i style={{ width: 8, height: 8, borderRadius: '50%', background: color, display: 'inline-block' }} />
                     {label}
@@ -290,7 +290,7 @@ const S = {
     margin: '0 0 6px',
     fontSize: 13,
     fontWeight: 600,
-    color: '#475569',
+    color: 'var(--t2)',
     letterSpacing: '0.2px',
     fontFamily: FONT,
   },
@@ -301,12 +301,12 @@ const S = {
     fontSize: 44,
     lineHeight: 1.05,
     letterSpacing: '-1px',
-    color: '#0F172A',
+    color: 'var(--t1)',
   },
   greetingSub: {
     margin: '10px 0 0',
     fontSize: 15,
-    color: '#475569',
+    color: 'var(--t2)',
     fontFamily: FONT,
   },
   actions: {
@@ -316,7 +316,7 @@ const S = {
   },
   segControl: {
     display: 'inline-flex',
-    background: '#E9EEF6',
+    background: 'var(--surface-muted)',
     borderRadius: 10,
     padding: 4,
     height: 40,
@@ -330,7 +330,7 @@ const S = {
   kicker: {
     fontSize: 12,
     fontWeight: 600,
-    color: '#475569',
+    color: 'var(--t2)',
     letterSpacing: '0.2px',
     fontFamily: FONT,
   },
@@ -338,11 +338,11 @@ const S = {
     width: 40,
     height: 40,
     borderRadius: 10,
-    background: '#EEF2FF',
+    background: 'var(--navy-muted)',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
-    color: '#1E3A8A',
+    color: 'var(--navy)',
     flexShrink: 0,
   },
   kpiNum: {
@@ -350,13 +350,13 @@ const S = {
     fontWeight: 700,
     letterSpacing: '-0.8px',
     lineHeight: 1.1,
-    color: '#0F172A',
+    color: 'var(--t1)',
     marginTop: 12,
     fontFamily: FONT,
   },
   kpiSub: {
     fontSize: 13,
-    color: '#64748B',
+    color: 'var(--t3)',
     marginTop: 6,
     fontFamily: FONT,
   },
@@ -371,13 +371,13 @@ const S = {
     justifyContent: 'space-between',
     alignItems: 'center',
     padding: '18px 22px',
-    borderBottom: '1px solid #E2E8F0',
+    borderBottom: '1px solid var(--border)',
   },
   cardTitle: {
     margin: 0,
     fontSize: 16,
     fontWeight: 600,
-    color: '#0F172A',
+    color: 'var(--t1)',
     fontFamily: FONT,
   },
   colHeaders: {
@@ -386,16 +386,16 @@ const S = {
     padding: '10px 22px',
     fontSize: 12,
     fontWeight: 600,
-    color: '#64748B',
-    background: '#F8FAFC',
-    borderBottom: '1px solid #E2E8F0',
+    color: 'var(--t3)',
+    background: 'var(--surface-subtle)',
+    borderBottom: '1px solid var(--border)',
     fontFamily: FONT,
   },
   tableRow: {
     display: 'grid',
     gridTemplateColumns: '1.1fr 1.6fr 1.2fr 1fr',
     padding: '12px 22px',
-    borderBottom: '1px solid #F1F5F9',
+    borderBottom: '1px solid var(--surface-muted)',
     alignItems: 'center',
   },
   statusBadge: {
@@ -412,26 +412,26 @@ const S = {
     flexDirection: 'column',
     alignItems: 'center',
     gap: 4,
-    color: '#64748B',
+    color: 'var(--t3)',
     textAlign: 'center',
     fontFamily: FONT,
   },
   barTrack: {
     height: 6,
     borderRadius: 3,
-    background: '#E9EEF6',
+    background: 'var(--surface-muted)',
     overflow: 'hidden',
   },
   barFill: {
     height: '100%',
-    background: '#1E3A8A',
+    background: 'var(--navy)',
     borderRadius: 3,
     transition: 'width 0.4s ease',
   },
 };
 
 /* ── Icons ── */
-function TruckIcon({ size = 18, stroke = '#1E3A8A' }) {
+function TruckIcon({ size = 18, stroke = 'currentColor' }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={stroke} strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true">
       <path d="M3 6h11v10H3z" /><path d="M14 10h4l3 3v3h-7" />
@@ -441,42 +441,42 @@ function TruckIcon({ size = 18, stroke = '#1E3A8A' }) {
 }
 function WaveIcon() {
   return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1E3A8A" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true">
       <path d="M3 17l4-4 4 4 4-6 6 5" />
     </svg>
   );
 }
 function DriverIcon() {
   return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1E3A8A" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true">
       <circle cx="10" cy="8" r="4" /><path d="M3 21c0-3.9 3.1-6 7-6s7 2.1 7 6" />
     </svg>
   );
 }
 function RadarIcon() {
   return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1E3A8A" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
       <circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="2.5" />
     </svg>
   );
 }
 function CheckCircleIcon() {
   return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1E3A8A" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <circle cx="12" cy="12" r="9" /><path d="M8 12l3 3 5-6" />
     </svg>
   );
 }
 function AlertIcon() {
   return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1E3A8A" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true">
       <path d="M12 3l10 18H2z" /><path d="M12 10v4M12 17.5v.5" strokeLinecap="round" />
     </svg>
   );
 }
 function PinIcon() {
   return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1E3A8A" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true">
       <path d="M12 21s-6-5.3-6-10a6 6 0 0 1 12 0c0 4.7-6 10-6 10z" />
       <circle cx="12" cy="11" r="2" />
     </svg>
@@ -484,7 +484,7 @@ function PinIcon() {
 }
 function ClockIcon() {
   return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1E3A8A" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
       <circle cx="12" cy="13" r="8" /><path d="M12 9v4l2.5 2M9 2h6" />
     </svg>
   );
