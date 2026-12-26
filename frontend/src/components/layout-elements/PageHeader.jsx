@@ -30,7 +30,7 @@ export default function PageHeader({ title, description, breadcrumbs = [], actio
             {description && <p className="ph-desc">{description}</p>}
           </div>
         </div>
-        {actions && <div style={{ flexShrink: 0 }}>{actions}</div>}
+        {actions && <div className="ph-actions">{actions}</div>}
       </div>
     </div>
   );

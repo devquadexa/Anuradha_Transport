@@ -91,6 +91,7 @@ class Trip {
     this.deletedAt = deletedAt;
     this.customer = customer;
     this.driver = driver;
+    this.vehicle = vehicle;
     this.stops = stops;
   }
 

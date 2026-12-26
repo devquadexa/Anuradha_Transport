@@ -107,7 +107,8 @@ function toDomain(instance) {
 const INCLUDE_RELATIONS = [
   { model: CustomerModel, attributes: ['id', 'companyName'] },
   { model: DriverModel, attributes: ['id', 'firstName', 'lastName', 'phone', 'vehicleNumber'] },
-  { model: VehicleModel, attributes: ['id', 'plateNumber', 'type', 'size'] },
+  // paranoid:false - a trip keeps showing its vehicle after that vehicle is deleted (its cost snapshot stays too).
+  { model: VehicleModel, attributes: ['id', 'plateNumber', 'type', 'size'], paranoid: false, required: false },
   { model: TripStopModel, as: 'TripStops', include: [{ model: TripStopInvoiceModel, as: 'Invoices' }] },
 ];
 
@@ -214,6 +215,27 @@ class TripRepository extends ITripRepository {
     });
 
     return { rows: rows.map(toDomain), total: count, page, pageSize };
+  }
+
+  /**
+   * Re-point every completed trip's official total at the chosen basis. Both
+   * costs stay stored on the trip; this only switches which one is the total.
+   * A trip missing the chosen figure falls back to the other one, as when it completed.
+   */
+  async relockCostBasis(basis) {
+    const other = basis === 'odometer' ? 'actual' : 'odometer';
+    const costField = (b) => (b === 'odometer' ? 'odometerCost' : 'actualCost');
+    const costCol = (b) => (b === 'odometer' ? 'odometer_cost' : 'actual_cost');
+    const completed = { status: 'completed' };
+    const [chosen] = await TripModel.update(
+      { totalCost: sequelize.col(costCol(basis)), costBasis: basis },
+      { where: { ...completed, [costField(basis)]: { [Op.ne]: null } } }
+    );
+    const [fallback] = await TripModel.update(
+      { totalCost: sequelize.col(costCol(other)), costBasis: other },
+      { where: { ...completed, [costField(basis)]: null, [costField(other)]: { [Op.ne]: null } } }
+    );
+    return { updated: chosen + fallback };
   }
 
   async list({ page, pageSize, offset, sortBy, sortOrder, search, status, approvalStatus, driverId, customerId, dateFrom, dateTo }) {

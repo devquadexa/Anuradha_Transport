@@ -148,6 +148,18 @@ body {
   border-bottom: 1px solid var(--border);
 }
 .ph-left { display: flex; align-items: center; gap: 16px; flex: 1; min-width: 0; }
+.ph-actions { flex-shrink: 0; }
+
+/* Phones: title block takes the full row; the action buttons drop below it and share the width. */
+@media (max-width: 700px) {
+  .ph-row { gap: 12px; padding-bottom: 16px; }
+  .ph-left { flex: 1 1 100%; gap: 12px; }
+  .ph-icon { width: 40px; height: 40px; }
+  .ph-actions { flex: 1 1 100%; }
+  .ph-actions > div { display: flex; flex-wrap: wrap; gap: 8px; width: 100%; }
+  .ph-actions .btn { flex: 1 1 140px; justify-content: center; }
+  .ph-actions > .btn { width: 100%; justify-content: center; }
+}
 .ph-icon {
   width: 48px; height: 48px;
   flex-shrink: 0;
