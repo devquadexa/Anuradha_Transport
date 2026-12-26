@@ -30,8 +30,11 @@ export default function TripCostSettings() {
   const choose = async (value) => {
     if (!canEdit || value === current || update.isPending) return;
     try {
-      await update.mutateAsync({ officialBasis: value });
-      enqueueSnackbar('Trip cost basis updated', { variant: 'success' });
+      const res = await update.mutateAsync({ officialBasis: value });
+      enqueueSnackbar(
+        res?.tripsUpdated ? `Trip cost basis updated. ${res.tripsUpdated} completed trip(s) re-priced.` : 'Trip cost basis updated',
+        { variant: 'success' }
+      );
     } catch (err) {
       enqueueSnackbar(err.response?.data?.message || 'Failed to update setting', { variant: 'error' });
     }
@@ -59,11 +62,16 @@ export default function TripCostSettings() {
                 gap: 12,
                 alignItems: 'flex-start',
                 padding: '14px 16px',
+                position: 'relative',
                 cursor: canEdit ? 'pointer' : 'default',
                 borderColor: selected ? 'var(--navy)' : undefined,
+                background: selected ? 'var(--navy-muted)' : undefined,
+                boxShadow: selected ? '0 0 0 1px var(--navy)' : undefined,
                 opacity: isLoading ? 0.6 : 1,
               }}
             >
+              {/* The native radio stays for keyboard / screen-reader use but is visually replaced: the page's
+                  global form styles leave a bare radio invisible, so nothing showed which option was active. */}
               <input
                 type="radio"
                 name="trip-cost-basis"
@@ -71,10 +79,28 @@ export default function TripCostSettings() {
                 checked={selected}
                 disabled={!canEdit || isLoading || update.isPending}
                 onChange={() => choose(o.value)}
-                style={{ marginTop: 3 }}
+                style={{ position: 'absolute', opacity: 0, width: 0, height: 0 }}
               />
-              <span>
-                <span style={{ display: 'block', fontWeight: 600, color: 'var(--t1)' }}>{o.title}</span>
+              <span
+                aria-hidden="true"
+                style={{
+                  width: 20,
+                  height: 20,
+                  flexShrink: 0,
+                  marginTop: 1,
+                  borderRadius: '50%',
+                  border: `2px solid ${selected ? 'var(--navy)' : 'var(--border-strong)'}`,
+                  display: 'grid',
+                  placeItems: 'center',
+                }}
+              >
+                {selected && <span style={{ width: 10, height: 10, borderRadius: '50%', background: 'var(--navy)' }} />}
+              </span>
+              <span style={{ flex: 1 }}>
+                <span style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 600, color: 'var(--t1)' }}>
+                  {o.title}
+                  {selected && <span className="badge badge-success">Current</span>}
+                </span>
                 <span style={{ display: 'block', fontSize: '0.85rem', color: 'var(--t3)' }}>{o.description}</span>
               </span>
             </label>
@@ -83,7 +109,7 @@ export default function TripCostSettings() {
       </div>
 
       <p style={{ margin: '14px 0 0', fontSize: '0.8rem', color: 'var(--t3)', maxWidth: 640 }}>
-        This applies to trips completed from now on. Trips already completed keep the total they were locked with.
+        Changing this updates the official total on every completed trip, past and future. Both costs stay stored on each trip.
         {!canEdit && ' You have view-only access.'}
       </p>
     </section>

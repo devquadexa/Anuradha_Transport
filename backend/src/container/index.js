@@ -162,7 +162,7 @@ const tripController = new TripController({
 const locationController = new LocationController({ locationRepository });
 const vehicleController = new VehicleController({ vehicleRepository, vehicleSizeRepository });
 const vehicleSizeController = new VehicleSizeController({ vehicleSizeRepository });
-const settingsController = new SettingsController({ systemSettingsRepository });
+const settingsController = new SettingsController({ systemSettingsRepository, tripRepository });
 const trackingController = new TrackingController();
 
 module.exports = {

@@ -9,6 +9,11 @@ export function useUpdateTripCostSettings() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: settingsApi.updateTripCost,
-    onSuccess: (data) => queryClient.setQueryData(['settings', 'trip-cost'], data),
+    onSuccess: (data) => {
+      queryClient.setQueryData(['settings', 'trip-cost'], data);
+      // Completed trips are re-priced on the server, so refresh everything that shows their cost.
+      queryClient.invalidateQueries({ queryKey: ['trips'] });
+      queryClient.invalidateQueries({ queryKey: ['reports'] });
+    },
   });
 }

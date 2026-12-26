@@ -1,8 +1,9 @@
 const ApiResponse = require('../../application/common/ApiResponse');
 
 class SettingsController {
-  constructor({ systemSettingsRepository }) {
+  constructor({ systemSettingsRepository, tripRepository }) {
     this.systemSettingsRepository = systemSettingsRepository;
+    this.tripRepository = tripRepository;
   }
 
   getTripCost = async (req, res) => {
@@ -11,10 +12,13 @@ class SettingsController {
   };
 
   updateTripCost = async (req, res) => {
-    await this.systemSettingsRepository.setTripCostBasis(req.body.officialBasis, req.user.id);
+    const { officialBasis } = req.body;
+    await this.systemSettingsRepository.setTripCostBasis(officialBasis, req.user.id);
+    // Completed trips follow the new basis straight away.
+    const { updated } = await this.tripRepository.relockCostBasis(officialBasis);
     return ApiResponse.success(res, {
       message: 'Trip cost settings updated successfully',
-      data: { officialBasis: req.body.officialBasis },
+      data: { officialBasis, tripsUpdated: updated },
     });
   };
 }
